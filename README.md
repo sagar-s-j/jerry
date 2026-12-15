@@ -2,11 +2,6 @@
 
 A polished, responsive typing-race frontend built with plain HTML, CSS and JavaScript. No npm install or build step required.
 
-## Run locally
-1. Extract the ZIP.
-2. Open the folder in VS Code.
-3. Use **Live Server** (recommended), or run `python -m http.server 5500` and open `http://localhost:5500`.
-4. Internet is required for Google Fonts and the PeerJS CDN.
 
 ## Features
 - Animated, stylized racing track with five cars and progress visualization.
@@ -22,11 +17,7 @@ A polished, responsive typing-race frontend built with plain HTML, CSS and JavaS
 - Host presses **Start your engines**.
 - This is a frontend prototype using PeerJS's public signaling infrastructure. It is not a production-grade authoritative server: connectivity may be restricted by school/office networks, and public signaling availability is not guaranteed. For production, use a managed realtime backend (Firebase/Supabase) with room lifecycle, server validation, reconnect handling, and anti-cheat controls.
 
-## Deploy on GitHub Pages
-1. Create a GitHub repository and upload the contents of this folder (not the ZIP itself).
-2. In repository **Settings → Pages**, choose **Deploy from a branch**.
-3. Select `main` and `/ (root)`, then Save.
-4. Wait for the Pages URL to appear.
+
 
 ## Project structure
 - `index.html` — markup and CDN dependencies
