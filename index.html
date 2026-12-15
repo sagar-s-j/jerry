@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07111f"><title>Velocity — Typing Race</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="ambient a1"></div><div class="ambient a2"></div>
+<header class="topbar"><a class="brand" href="#"><span class="brand-mark">V</span> velocity<span class="brand-dot">.</span></a><div class="top-status"><span class="live-dot"></span><span id="connectionLabel">Practice mode</span></div><button class="icon-btn" id="soundBtn" title="Toggle sound">♫</button></header>
+<main>
+<section class="hero"><div class="eyebrow"><span class="eyebrow-line"></span> THE KEYBOARD IS YOUR ENGINE</div><h1>Ready. Set.<br><span>Type.</span></h1><p class="hero-copy">A little friendly competition. A lot of words per minute.</p></section>
+<section class="setup card" id="setup">
+<div class="section-head"><div><div class="section-kicker">01 / RACE CONFIG</div><h2>Choose your track</h2></div><div class="mode-switch"><button class="mode active" data-mode="solo">Solo race</button><button class="mode" data-mode="friends">With friends</button></div></div>
+<div class="setup-grid"><div class="difficulty-wrap"><label>BOT DIFFICULTY</label><div class="difficulty"><button class="diff active" data-diff="easy"><b>Easy</b><small>Warm-up</small></button><button class="diff" data-diff="medium"><b>Medium</b><small>Focused</small></button><button class="diff" data-diff="hard"><b>Hard</b><small>Full throttle</small></button></div></div>
+<div class="room-wrap" id="roomControls"><label>PRIVATE ROOM</label><div class="room-actions"><button class="secondary" id="hostBtn">＋ Create room</button><div class="join"><input id="roomInput" placeholder="Room code" maxlength="80"><button class="secondary" id="joinBtn">Join</button></div></div><div class="room-note" id="roomNote">Race with up to 5 people. Create or join a room.</div></div></div>
+<div class="setup-footer"><div class="track-meta"><span class="meta-icon">⌁</span><span>SHORT CIRCUIT</span><span class="meta-sep">·</span><span>250 WORDS</span></div><button class="primary" id="startBtn">Start your engines <span>↗</span></button></div>
+</section>
+<section class="race card" id="race">
+<div class="race-head"><div><div class="section-kicker">02 / LIVE RACE</div><h2 id="raceTitle">Circuit one</h2></div><div class="race-stats"><div><strong id="timer">00:00</strong><small>TIME</small></div><div><strong id="wpm">0</strong><small>WPM</small></div><div><strong id="accuracy">100%</strong><small>ACCURACY</small></div></div></div>
+<div class="track" id="track"><div class="track-sky"><div class="sun"></div><div class="mountains"></div></div><div class="finish-line"></div><div class="lanes" id="lanes"></div></div>
+<div class="progress-legend" id="legend"></div>
+<div class="typing-area"><div class="typing-top"><span>TYPE THE PASSAGE TO ACCELERATE</span><span id="progressLabel">0 / 0</span></div><div class="passage" id="passage" aria-label="Typing passage"></div><textarea id="typingInput" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Click here and start typing…" aria-label="Type the displayed passage"></textarea><div class="typing-foot"><span>⌘ <b>Tip:</b> Accuracy beats frantic typing.</span><button class="text-btn" id="resetBtn">↻ Restart race</button></div></div>
+</section>
+<section class="results card" id="results"><div class="section-kicker">03 / FINISH LINE</div><h2 id="resultTitle">Race complete!</h2><p id="resultText"></p><div class="result-numbers"><div><strong id="finalWpm">0</strong><span>WPM</span></div><div><strong id="finalAccuracy">100%</strong><span>ACCURACY</span></div><div><strong id="finalTime">00:00</strong><span>TIME</span></div></div><button class="primary" id="againBtn">Race again ↗</button></section>
+<footer><span>VELOCITY / TYPE RACER</span><span>Built for focus. Fueled by friendly rivalry.</span></footer>
+</main><div class="toast" id="toast"></div>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script><script src="app.js"></script>
+</body></html>
