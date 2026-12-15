@@ -1,67 +1,105 @@
-# Velocity — Full-stack Typing Racer
+# Velocity - Full-stack Typing Racer
 
-A plain HTML/CSS/JS frontend and Node.js/Express + Socket.IO multiplayer backend.
+Plain HTML/CSS/JS frontend and Node.js/Express + Socket.IO multiplayer backend.
 
-## Run locally (VS Code)
+## Project layout
 
-### 1) Start backend
-Open VS Code terminal, then:
+- `index.html`, `style.css`, `app.js` - frontend (static, no build step)
+- `config.js` - frontend runtime config (set production backend URL here)
+- `backend/` - Express + Socket.IO + MongoDB Atlas API
+
+## Run locally
+
+### 1) Backend
 
 ```bash
 cd backend
 npm install
 cp .env.example .env
+# Edit .env and set MONGODB_URI (required for saving results / leaderboard)
 npm run dev
 ```
 
-Windows PowerShell alternative for copying env:
+Windows PowerShell:
 ```powershell
+cd backend
+npm install
 Copy-Item .env.example .env
+# Edit .env and set MONGODB_URI
+npm run dev
 ```
 
-Backend health endpoint: `http://localhost:3000/health`
+Backend listens on `http://localhost:3000` by default (or `PORT` from env).
+Health check: `http://localhost:3000/health`
 
-### 2) Start frontend
-Open the project root (the folder containing `index.html`) with VS Code Live Server.
-Typical URL: `http://127.0.0.1:5500`
+### 2) Frontend
 
-Socket.IO client is loaded from its CDN. Ensure internet access. The frontend defaults to `http://localhost:3000` on localhost.
+Serve the `velocity-fullstack/` folder with any static server (VS Code Live Server recommended).
 
-### 3) Test multiplayer
-- Open the Live Server URL in two separate browser windows (or one normal + one incognito).
-- In both, select **With friends**.
-- First window: **Create room**, copy room code.
-- Second: paste code and **Join**.
-- Host starts. Both type the displayed passage; progress is broadcast live.
+Typical URL: `http://127.0.0.1:5500` or `http://localhost:5500`.
 
-Solo mode is playable without backend, using locally simulated bots.
+The frontend auto-detects local development (localhost/127.0.0.1) and uses `http://localhost:3000` as the backend. No config change needed for local dev.
 
-## Deploy
+### 3) Test
 
-### Backend (Render)
-- Push this repository to GitHub.
-- Create a Render **Web Service** from the repository.
-- Root Directory: `backend`
+- Open the frontend in two browser windows.
+- Select **With friends**, create a room in one window, join with the code in the other.
+- Host starts the race; progress syncs live.
+- Finish a solo race to confirm result save + leaderboard (requires `MONGODB_URI`).
+
+## Production deployment (split deploy)
+
+Recommended: **backend on Render** (or any Node host) + **frontend on GitHub Pages** (or any static host). Do not deploy secrets.
+
+### Backend (Render Web Service)
+
+- Root Directory: `velocity-fullstack/backend`
 - Build Command: `npm install`
 - Start Command: `npm start`
-- Add environment variable `CLIENT_ORIGIN` to your frontend URL (for GitHub Pages, e.g. `https://yourname.github.io/your-repo`).
-- Render provides `https://your-service.onrender.com`.
+- Health check path (optional): `/health`
 
-### Frontend (GitHub Pages)
-GitHub Pages serves the root static frontend. Edit `app.js` and replace the placeholder in `SERVER_URL` with your actual Render service URL:
-```js
-const SERVER_URL=(location.hostname==="localhost"||location.hostname==="127.0.0.1")?"http://localhost:3000":"https://YOUR-RENDER-SERVICE.onrender.com";\nsocket=io(SERVER_URL,{transports:["websocket","polling"]});
-```
-Use your actual Render URL (no trailing slash). Commit and push. For local development, the default `io()` connects to same-origin; if the backend runs on port 3000 and Live Server on 5500, configure a local endpoint instead:
-```js
-socket=io("http://localhost:3000",{transports:["websocket","polling"]});
-```
-The source already includes this local-versus-production URL switch; update the `YOUR-RENDER-SERVICE` placeholder before deploying.
+Set these environment variables in Render (do NOT commit them):
 
-## Current backend scope / production notes
-- In-memory room storage: rooms disappear when the process restarts or the Render instance sleeps/redeploys.
-- Up to five participants per room; host ownership transfers when host disconnects.
-- Socket.IO live progress and server-coordinated countdown.
-- Server checks room membership, race state, monotonic progress, and bounds values.
-- WPM/accuracy are still client-reported in this learning prototype. A production competitive app should send typed input or validated checkpoints and calculate metrics server-side, add rate limits, auth, persistent database records, and use Redis adapter for multi-instance Socket.IO.
-- No database configured yet. Race history/leaderboards require adding PostgreSQL/Supabase migrations and persistence.
+| Variable | Required | Description |
+|---|---|---|
+| `MONGODB_URI` | yes (for results/leaderboard) | MongoDB Atlas connection string |
+| `CLIENT_ORIGIN` | yes (for production frontend) | Allowed frontend origin(s), comma-separated, no trailing slash. Example: `https://<user>.github.io` or `https://<user>.github.io,https://yourdomain.com` |
+| `PORT` | no | Provided automatically by Render |
+
+Notes:
+- CORS/Socket.IO only allow origins listed in `CLIENT_ORIGIN`. If unset, backend defaults to local dev origins (`http://localhost:5500,http://127.0.0.1:5500`).
+- Free Render instances sleep when idle; the first request may be slow.
+- Room state is in-memory (resets on restart/redeploy). Race results are stored in MongoDB when configured.
+
+### Frontend (GitHub Pages / static host)
+
+1. Edit `velocity-fullstack/config.js` and set your backend URL (no trailing slash):
+   ```js
+   window.VELOCITY_CONFIG = {
+     API_BASE: "https://your-backend.onrender.com"
+   };
+   ```
+2. Deploy the `velocity-fullstack/` static files (index.html, style.css, app.js, config.js). No build step.
+3. Make sure the backend `CLIENT_ORIGIN` includes your frontend origin (e.g. `https://<user>.github.io`).
+
+Local development keeps working because `config.js` can remain empty: when running on localhost/127.0.0.1 the app falls back to `http://localhost:3000`.
+
+## Environment variables (backend)
+
+See `backend/.env.example`:
+
+- `PORT` - server port (default 3000; hosting platforms set this)
+- `MONGODB_URI` - MongoDB Atlas connection string
+- `CLIENT_ORIGIN` - allowed frontend origin(s) for CORS/Socket.IO, comma-separated
+
+## Security / repo hygiene
+
+- `.env` files are gitignored (root and backend). Never commit real credentials.
+- Commit `.env.example` only (placeholders, no secrets).
+- MongoDB credentials are read only from `MONGODB_URI` env var.
+
+## Current limitations
+
+- In-memory room storage (no Redis adapter / no horizontal scaling).
+- WPM/accuracy are client-reported (learning prototype); production would validate server-side.
+- No auth/rate limiting.

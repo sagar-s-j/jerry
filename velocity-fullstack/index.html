@@ -2,29 +2,183 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#07111f"><title>Velocity — Typing Race</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<meta name="theme-color" content="#0a0d0a"><title>VELOCITY // Typing Race</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=DM+Mono:wght@400;500&family=Oxanium:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
-<div class="ambient a1"></div><div class="ambient a2"></div>
-<header class="topbar"><a class="brand" href="#"><span class="brand-mark">V</span> velocity<span class="brand-dot">.</span></a><div class="top-status"><span class="live-dot"></span><span id="connectionLabel">Practice mode</span></div><button class="icon-btn" id="soundBtn" title="Toggle sound">♫</button></header>
+<div class="bg-grid" aria-hidden="true"></div>
+<div class="bg-glow bg-glow-a" aria-hidden="true"></div>
+<div class="bg-glow bg-glow-b" aria-hidden="true"></div>
+
+<header class="topbar">
+  <a class="brand" href="#" aria-label="Velocity home">
+    <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none"><path d="M4 4h6l-2 7h5l-9 9 3-9H3l1-7z" fill="#0a0d0a"/></svg></span>
+    <span class="brand-name">VELOCITY<span class="brand-dot">.</span></span>
+  </a>
+  <div class="topbar-right">
+    <div class="top-status"><span class="live-dot" aria-hidden="true"></span><span id="connectionLabel">Practice mode</span></div>
+    <button class="icon-btn" id="soundBtn" title="Toggle sound" aria-label="Sound (coming soon)">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9v6h3l4 4V5L7 9H4z"/><path d="M15 9a4 4 0 010 6M18.5 6a7 7 0 010 12"/></svg>
+    </button>
+  </div>
+</header>
+
 <main>
-<section class="hero"><div class="eyebrow"><span class="eyebrow-line"></span> THE KEYBOARD IS YOUR ENGINE</div><h1>Ready. Set.<br><span>Type.</span></h1><p class="hero-copy">A little friendly competition. A lot of words per minute.</p></section>
-<section class="setup card" id="setup">
-<div class="section-head"><div><div class="section-kicker">01 / RACE CONFIG</div><h2>Choose your track</h2></div><div class="mode-switch"><button class="mode active" data-mode="solo">Solo race</button><button class="mode" data-mode="friends">With friends</button></div></div>
-<div class="setup-grid"><div class="difficulty-wrap"><label>BOT DIFFICULTY</label><div class="difficulty"><button class="diff active" data-diff="easy"><b>Easy</b><small>Warm-up</small></button><button class="diff" data-diff="medium"><b>Medium</b><small>Focused</small></button><button class="diff" data-diff="hard"><b>Hard</b><small>Full throttle</small></button></div></div>
-<div class="room-wrap" id="roomControls"><label>PRIVATE ROOM</label><div class="room-actions"><button class="secondary" id="hostBtn">＋ Create room</button><div class="join"><input id="roomInput" placeholder="Room code" maxlength="80"><button class="secondary" id="joinBtn">Join</button></div></div><div class="room-note" id="roomNote">Race with up to 5 people. Create or join a room.</div></div></div>
-<div class="setup-footer"><div class="track-meta"><span class="meta-icon">⌁</span><span>SHORT CIRCUIT</span><span class="meta-sep">·</span><span>250 WORDS</span></div><button class="primary" id="startBtn">Start your engines <span>↗</span></button></div>
-</section>
-<section class="race card" id="race">
-<div class="race-head"><div><div class="section-kicker">02 / LIVE RACE</div><h2 id="raceTitle">Circuit one</h2></div><div class="race-stats"><div><strong id="timer">00:00</strong><small>TIME</small></div><div><strong id="wpm">0</strong><small>WPM</small></div><div><strong id="accuracy">100%</strong><small>ACCURACY</small></div></div></div>
-<div class="track" id="track"><div class="track-sky"><div class="sun"></div><div class="mountains"></div></div><div class="finish-line"></div><div class="lanes" id="lanes"></div></div>
-<div class="progress-legend" id="legend"></div>
-<div class="typing-area"><div class="typing-top"><span>TYPE THE PASSAGE TO ACCELERATE</span><span id="progressLabel">0 / 0</span></div><div class="passage" id="passage" aria-label="Typing passage"></div><textarea id="typingInput" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Click here and start typing…" aria-label="Type the displayed passage"></textarea><div class="typing-foot"><span>⌘ <b>Tip:</b> Accuracy beats frantic typing.</span><button class="text-btn" id="resetBtn">↻ Restart race</button></div></div>
-</section>
-<section class="results card" id="results"><div class="section-kicker">03 / FINISH LINE</div><h2 id="resultTitle">Race complete!</h2><p id="resultText"></p><div class="result-numbers"><div><strong id="finalWpm">0</strong><span>WPM</span></div><div><strong id="finalAccuracy">100%</strong><span>ACCURACY</span></div><div><strong id="finalTime">00:00</strong><span>TIME</span></div></div><button class="primary" id="againBtn">Race again ↗</button></section>
-<footer><span>VELOCITY / TYPE RACER</span><span>Built for focus. Fueled by friendly rivalry.</span></footer>
-</main><div class="toast" id="toast"></div>
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script><script src="app.js"></script>
+  <section class="hero">
+    <div class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span> THE KEYBOARD IS YOUR ENGINE</div>
+    <h1><span class="hero-line">READY. SET.</span><span class="hero-line hero-accent">TYPE.</span></h1>
+    <p class="hero-copy">Outrun the pack. One keystroke at a time.</p>
+    <div class="hero-stats">
+      <div class="hero-stat"><span class="hero-stat-num">5</span><span class="hero-stat-label">RACERS</span></div>
+      <div class="hero-stat-sep" aria-hidden="true"></div>
+      <div class="hero-stat"><span class="hero-stat-num">LIVE</span><span class="hero-stat-label">WPM TRACKING</span></div>
+      <div class="hero-stat-sep" aria-hidden="true"></div>
+      <div class="hero-stat"><span class="hero-stat-num">REAL</span><span class="hero-stat-label">MULTIPLAYER</span></div>
+    </div>
+  </section>
+
+  <section class="setup card" id="setup">
+    <div class="card-topline" aria-hidden="true"></div>
+    <div class="section-head">
+      <div>
+        <div class="section-kicker"><span class="kicker-num">01</span><span class="kicker-sep">//</span> RACE CONFIG</div>
+        <h2>Choose your track</h2>
+      </div>
+      <div class="mode-switch" role="group" aria-label="Race mode">
+        <button class="mode active" data-mode="solo">Solo race</button>
+        <button class="mode" data-mode="friends">With friends</button>
+      </div>
+    </div>
+    <div class="setup-grid">
+      <div class="difficulty-wrap">
+        <label>BOT DIFFICULTY</label>
+        <div class="difficulty">
+          <button class="diff active" data-diff="easy"><span class="diff-indicator" aria-hidden="true"></span><b>Easy</b><small>Warm-up pace</small></button>
+          <button class="diff" data-diff="medium"><span class="diff-indicator" aria-hidden="true"></span><b>Medium</b><small>Focused run</small></button>
+          <button class="diff" data-diff="hard"><span class="diff-indicator" aria-hidden="true"></span><b>Hard</b><small>Full throttle</small></button>
+        </div>
+      </div>
+      <div class="room-wrap" id="roomControls">
+        <label>PRIVATE ROOM</label>
+        <div class="room-actions">
+          <button class="secondary" id="hostBtn"><span class="btn-icon" aria-hidden="true">+</span> Create room</button>
+          <div class="join">
+            <input id="roomInput" placeholder="ROOM CODE" maxlength="80" aria-label="Room code">
+            <button class="secondary" id="joinBtn">Join</button>
+          </div>
+        </div>
+        <div class="room-note" id="roomNote"><span class="note-dot" aria-hidden="true"></span>Race with up to 5 people. Create or join a room.</div>
+      </div>
+    </div>
+    <div class="setup-footer">
+      <div class="track-meta">
+        <span class="meta-icon" aria-hidden="true">&#9670;</span><span>SHORT CIRCUIT</span><span class="meta-sep" aria-hidden="true">/</span><span>SPRINT PASSAGE</span><span class="meta-sep" aria-hidden="true">/</span><span class="meta-live">SYSTEMS READY</span>
+      </div>
+      <button class="primary" id="startBtn"><span class="primary-label">Start your engines</span><span class="primary-arrow" aria-hidden="true">&#10132;</span></button>
+    </div>
+  </section>
+
+  <section class="race card" id="race">
+    <div class="card-topline" aria-hidden="true"></div>
+    <div class="race-head">
+      <div>
+        <div class="section-kicker"><span class="kicker-num">02</span><span class="kicker-sep">//</span> LIVE RACE</div>
+        <h2 id="raceTitle">Circuit one</h2>
+        <p class="race-sub">Type the passage. Move the car. Own the leaderboard.</p>
+      </div>
+      <div class="race-stats">
+        <div class="stat"><span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg></span><div class="stat-body"><strong id="timer">00:00</strong><small>TIME</small></div></div>
+        <div class="stat"><span class="stat-icon stat-icon-lime" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19h16M7 16V9m5 7V5m5 11v-7"/></svg></span><div class="stat-body"><strong id="wpm">0</strong><small>WPM</small></div></div>
+        <div class="stat"><span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/><path d="M9 12l2 2 4-5"/></svg></span><div class="stat-body"><strong id="accuracy">100%</strong><small>ACCURACY</small></div></div>
+      </div>
+    </div>
+
+    <div class="track-shell">
+      <div class="track-hud">
+        <span class="track-hud-left"><span class="hud-dot" aria-hidden="true"></span>LIVE TELEMETRY</span>
+        <span class="track-hud-right" id="trackHudMode">PRACTICE RUN</span>
+      </div>
+      <div class="track" id="track">
+        <div class="track-sky">
+          <div class="sun" aria-hidden="true"></div>
+          <div class="mountains" aria-hidden="true"></div>
+          <div class="sky-grid" aria-hidden="true"></div>
+        </div>
+        <div class="track-road" aria-hidden="true">
+          <div class="road-stripe road-stripe-top"></div>
+          <div class="road-stripe road-stripe-bottom"></div>
+        </div>
+        <div class="finish-line" aria-hidden="true"><span class="finish-label">FINISH</span></div>
+        <div class="lanes" id="lanes"></div>
+        <div class="countdown-overlay" id="countdownOverlay" aria-live="polite"><div class="countdown-inner"><span class="countdown-label">RACE STARTS IN</span><span class="countdown-num" id="countdownNum">3</span></div></div>
+      </div>
+      <div class="progress-legend" id="legend"></div>
+    </div>
+
+    <div class="typing-area">
+      <div class="typing-top">
+        <span class="typing-top-left"><span class="pulse-dot" aria-hidden="true"></span>TYPE THE PASSAGE TO ACCELERATE</span>
+        <span class="typing-progress" id="progressLabel">0 / 0</span>
+      </div>
+      <div class="passage" id="passage" aria-label="Typing passage"></div>
+      <div class="input-wrap">
+        <div class="input-label"><span class="input-label-dot" aria-hidden="true"></span>INPUT TERMINAL</div>
+        <textarea id="typingInput" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Click here and start typing..." aria-label="Type the displayed passage"></textarea>
+      </div>
+      <div class="typing-foot">
+        <span class="tip"><span class="tip-icon" aria-hidden="true">&#9889;</span> <b>Tip:</b> Accuracy beats frantic typing.</span>
+        <button class="text-btn" id="resetBtn"><span aria-hidden="true">&#8634;</span> Restart race</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="results card" id="results">
+    <div class="card-topline" aria-hidden="true"></div>
+    <div class="results-inner">
+      <div class="results-badge"><span class="results-badge-dot" aria-hidden="true"></span>RACE COMPLETE</div>
+      <div class="section-kicker"><span class="kicker-num">03</span><span class="kicker-sep">//</span> FINISH LINE</div>
+      <h2 id="resultTitle">Finish line crossed!</h2>
+      <p id="resultText"></p>
+      <div class="result-numbers">
+        <div class="result-stat"><div class="result-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19h16M7 16V9m5 7V5m5 11v-7"/></svg></div><strong id="finalWpm">0</strong><span>WPM</span></div>
+        <div class="result-stat"><div class="result-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/><path d="M9 12l2 2 4-5"/></svg></div><strong id="finalAccuracy">100%</strong><span>ACCURACY</span></div>
+        <div class="result-stat"><div class="result-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg></div><strong id="finalTime">00:00</strong><span>TIME</span></div>
+      </div>
+      <button class="primary" id="againBtn"><span class="primary-label">Race again</span><span class="primary-arrow" aria-hidden="true">&#10132;</span></button>
+    </div>
+  </section>
+
+  <section class="card leaderboard-card" id="leaderboard">
+    <div class="card-topline" aria-hidden="true"></div>
+    <div class="section-head leaderboard-head">
+      <div>
+        <div class="section-kicker"><span class="kicker-num">04</span><span class="kicker-sep">//</span> LEADERBOARD</div>
+        <h2>Top speeds</h2>
+        <p class="section-sub">Pulled live from the database. Earn your spot.</p>
+      </div>
+      <button class="secondary" id="refreshLeaderboardBtn" type="button"><span class="btn-icon" aria-hidden="true">&#8635;</span> Refresh</button>
+    </div>
+    <p class="leaderboard-status" id="leaderboardStatus">Loading leaderboard...</p>
+    <div class="leaderboard-table-wrap">
+      <table class="leaderboard-table">
+        <thead><tr><th>RANK</th><th>PLAYER</th><th>WPM</th><th>ACCURACY</th><th>TIME</th></tr></thead>
+        <tbody id="leaderboardBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>
+    <span class="footer-left"><span class="footer-mark" aria-hidden="true">V</span> VELOCITY // TYPE RACER</span>
+    <span class="footer-right">Built for focus. Fueled by friendly rivalry.</span>
+  </footer>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<!-- Runtime config: set production backend URL in config.js -->
+<script src="config.js"></script>
+<!-- Socket.IO v4 client (matches server ^4.8.x). Served via CDN so it works in local and production static hosting. -->
+<script src="https://cdn.socket.io/4.8.1/socket.io.min.js" crossorigin="anonymous"></script>
+<script src="app.js?v=5"></script>
 </body></html>
