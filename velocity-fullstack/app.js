@@ -58,13 +58,14 @@ function carSVG(color){return `<svg viewBox="0 0 132 46" aria-hidden="true"><def
 function renderTrack(count=5){let lane=$("#lanes");lane.innerHTML="";$("#legend").innerHTML="";for(let i=0;i<count;i++){let p=roomRoster[i]||{name:names[i],progress:0};const isYou=(p.id===playerId|| (i===0&&mode==="solo"));let row=document.createElement("div");row.className="car-row"+(isYou?" you":"");row.dataset.id=i;row.innerHTML=`<div class="lane-tag" style="--lane-color:${colors[i]}"><span class="lane-dot"></span><span class="car-name">${p.name||names[i]}</span>${isYou?'<span class="you-pill">YOU</span>':''}</div><div class="car" id="car${i}" style="left:${Math.max(0,Math.min(1,p.progress||0))*78}%">${carSVG(colors[i])}</div>`;lane.append(row);let li=document.createElement("div");li.className="legend-item"+(isYou?" legend-you":"");li.innerHTML=`<i class="legend-dot" style="background:${colors[i]};box-shadow:0 0 8px ${colors[i]}"></i><span class="legend-name">${p.name||names[i]}</span>${isYou?'<span class="legend-tag">YOU</span>':''}`;$("#legend").append(li)}}
 function setMode(m){mode=m;$$(".mode").forEach(b=>b.classList.toggle("active",b.dataset.mode===m));$("#roomControls").style.opacity=m==="friends"?"1":".42";$("#roomControls").style.pointerEvents=m==="friends"?"auto":"none";$("#connectionLabel").textContent=m==="solo"?"Practice mode":socket?.connected?(host?"Room host":"Connected room"):"Multiplayer - connect to server";const hud=$("#trackHudMode");if(hud)hud.textContent=m==="solo"?"PRACTICE RUN":"MULTIPLAYER";}
 $$(".mode").forEach(b=>b.onclick=()=>setMode(b.dataset.mode));$$(".diff").forEach(b=>b.onclick=()=>{difficulty=b.dataset.diff;$$(".diff").forEach(x=>x.classList.toggle("active",x===b))});
-const RUNTIME_CONFIG = window.VELOCITY_CONFIG || {};
-const CONFIGURED_API_BASE = typeof RUNTIME_CONFIG.API_BASE === "string" ? RUNTIME_CONFIG.API_BASE.trim().replace(/\/$/, "") : "";
+const VELOCITY_CONFIG = window.VELOCITY_CONFIG || {};
+const CONFIGURED_API_BASE = typeof VELOCITY_CONFIG.API_BASE === "string" ? VELOCITY_CONFIG.API_BASE.trim().replace(/\/+$/, "") : "";
 const IS_LOCAL = location.hostname === "localhost" || location.hostname === "127.0.0.1";
-const API_BASE = CONFIGURED_API_BASE || (IS_LOCAL ? "http://localhost:3000" : "");
+const DEFAULT_API_BASE = IS_LOCAL ? "http://localhost:3000" : "https://jerry-98ch.onrender.com";
+const API_BASE = CONFIGURED_API_BASE || DEFAULT_API_BASE;
 const SERVER_URL = API_BASE;
-if (!IS_LOCAL && !API_BASE) {
-  console.warn("Velocity: API_BASE is not set. Edit config.js and set window.VELOCITY_CONFIG.API_BASE to your deployed backend URL (no trailing slash).");
+if (!CONFIGURED_API_BASE) {
+  console.info("Velocity: using default backend URL " + API_BASE + ". Set window.VELOCITY_CONFIG.API_BASE in config.js to override.");
 }
 function submitRaceResult(playerName,wpm,accuracy,elapsedMs){if(resultSubmitted)return;resultSubmitted=true;fetch(API_BASE+"/api/race-results",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({playerName:String(playerName||"Racer").slice(0,18),wpm:Number(wpm)||0,accuracy:Number(accuracy)||0,raceDurationMs:Number(elapsedMs)||0})}).then(async r=>{let data=null;try{data=await r.json()}catch(e){}if(!r.ok){resultSubmitted=false;toast((data&&data.error)||(r.status===503?"Database not connected (check server/MONGODB_URI)":"Could not save result ("+r.status+")"));return}toast("Result saved to leaderboard");fetchLeaderboard()}).catch((err)=>{resultSubmitted=false;const msg=(err&&err.name==="TypeError")?"Could not reach backend (network/CORS). Check server is running and allows this page origin.":"Could not save result: "+(err&&err.message?err.message:"unknown error");toast(msg);console.error("submitRaceResult failed:",err)})}
 function formatRaceTime(ms){let s=Math.max(0,Math.floor((Number(ms)||0)/1000));return `${String(Math.floor(s/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`}
