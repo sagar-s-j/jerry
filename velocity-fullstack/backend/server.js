@@ -166,14 +166,81 @@ function publicPlayers(room) {
     wpm: p.wpm,
     accuracy: p.accuracy,
     finished: p.finished,
+    finishAt: p.finishAt,
+    ready: !!p.ready,
     host: p.id === room.hostId,
   }));
 }
 function emitRoom(room, event, data) {
   io.to(room.code).emit(event, data);
 }
+function roomNotice(room, message, kind = "info", exceptSocket = null) {
+  const payload = { message, kind, at: Date.now() };
+  if (exceptSocket) exceptSocket.to(room.code).emit("room:notice", payload);
+  else io.to(room.code).emit("room:notice", payload);
+}
+function resetRoomRace(room) {
+  room.results = [];
+  room.startedAt = null;
+  room.endedAt = null;
+  for (const p of room.players.values()) {
+    p.progress = 0;
+    p.finished = false;
+    p.finishAt = null;
+    p.position = null;
+    p.ready = false;
+    p.wpm = 0;
+    p.accuracy = 100;
+  }
+}
+function ordinal(n) {
+  const v = Number(n);
+  const mod100 = v % 100;
+  if (mod100 >= 11 && mod100 <= 13) return v + "th";
+  return v + ({ 1: "st", 2: "nd", 3: "rd" }[v % 10] || "th");
+}
+function raceResults(room) {
+  const finished = room.results
+    .slice()
+    .sort((a, b) => a.finishAt - b.finishAt)
+    .map((r, i) => ({
+      ...r,
+      finished: true,
+      position: i + 1,
+      positionLabel: ordinal(i + 1),
+      elapsedMs: r.elapsedMs,
+      finishAt: r.finishAt,
+    }));
+  const unfinished = [...room.players.values()]
+    .filter((p) => !p.finished)
+    .map((p) => ({
+      id: p.id,
+      name: p.name,
+      progress: p.progress,
+      wpm: p.wpm,
+      accuracy: p.accuracy,
+      finished: false,
+      position: null,
+      positionLabel: null,
+      finishAt: null,
+      elapsedMs: null,
+    }));
+  return {
+    room: room.code,
+    results: finished,
+    unfinished,
+    startedAt: room.startedAt,
+    endedAt: room.endedAt,
+  };
+}
 function updateRoom(room) {
-  emitRoom(room, "room:update", { code: room.code, players: publicPlayers(room), state: room.state });
+  emitRoom(room, "room:update", {
+    code: room.code,
+    hostId: room.hostId,
+    capacity: 5,
+    players: publicPlayers(room),
+    state: room.state,
+  });
 }
 function cleanupRoom(codeKey) {
   const r = rooms.get(codeKey);
@@ -220,6 +287,8 @@ function joinRoom(socket, room, name, isHost = false) {
     accuracy: 100,
     finished: false,
     finishAt: null,
+    position: null,
+    ready: false,
   };
   room.players.set(socket.id, player);
   playerRoom.set(socket.id, room.code);
@@ -229,6 +298,7 @@ function joinRoom(socket, room, name, isHost = false) {
     host: isHost,
   });
   updateRoom(room);
+  if (!isHost) roomNotice(room, `${player.name} joined the room.`, "join", socket);
 }
 function leaveCurrent(socket) {
   const c = playerRoom.get(socket.id);
@@ -236,15 +306,34 @@ function leaveCurrent(socket) {
   const room = rooms.get(c);
   playerRoom.delete(socket.id);
   if (!room) return;
+  const departed = room.players.get(socket.id)?.name || "A racer";
   room.players.delete(socket.id);
   socket.leave(c);
+  let transferred = false;
+  let newHostName = "";
   if (room.hostId === socket.id) {
     room.hostId = room.players.keys().next().value || null;
-    if (room.hostId) io.to(room.hostId).emit("room:notice", { message: "Host role transferred to you." });
+    if (room.hostId) {
+      transferred = true;
+      newHostName = room.players.get(room.hostId)?.name || "A racer";
+      for (const p of room.players.values()) p.ready = false;
+    }
   }
-  if (room.state === "racing" && room.players.size < 2) room.state = "lobby";
+  if ((room.state === "countdown" || room.state === "racing") && room.players.size < 2) {
+    clearTimeout(room.startTimer);
+    room.state = "lobby";
+    resetRoomRace(room);
+    emitRoom(room, "race:reset", { reason: "Not enough racers" });
+  } else if (room.state === "countdown" && transferred) {
+    clearTimeout(room.startTimer);
+    room.state = "lobby";
+    resetRoomRace(room);
+    emitRoom(room, "race:reset", { reason: "Host left" });
+  }
   updateRoom(room);
-  cleanupRoom(c);
+  if (room.players.size === 0) cleanupRoom(c);
+  else if (transferred) roomNotice(room, `${departed} left. ${newHostName} is now the host.`, "host");
+  else roomNotice(room, `${departed} left the room.`, "leave");
 }
 io.on("connection", (socket) => {
   socket.emit("server:ready", { id: socket.id });
@@ -261,6 +350,18 @@ io.on("connection", (socket) => {
     }
     joinRoom(socket, r, d?.name);
   });
+  socket.on("player:ready", (d) => {
+    const c = playerRoom.get(socket.id);
+    const r = rooms.get(c);
+    const p = r?.players.get(socket.id);
+    if (!r || !p) return;
+    if (r.state !== "lobby") {
+      socket.emit("room:error", { message: "Ready status can only change in the lobby." });
+      return;
+    }
+    p.ready = d?.ready === true;
+    updateRoom(r);
+  });
   socket.on("race:start", (d) => {
     const c = playerRoom.get(socket.id);
     const r = rooms.get(c);
@@ -276,16 +377,19 @@ io.on("connection", (socket) => {
       socket.emit("room:error", { message: "Race is not in lobby state." });
       return;
     }
-    r.state = "countdown";
-    r.results = [];
-    for (const p of r.players.values()) {
-      p.progress = 0;
-      p.finished = false;
-      p.finishAt = null;
-      p.wpm = 0;
-      p.accuracy = 100;
+    if (r.players.size < 2) {
+      socket.emit("room:error", { message: "Need at least 2 racers to start." });
+      return;
     }
+    const notReady = [...r.players.values()].filter((p) => !p.ready);
+    if (notReady.length) {
+      socket.emit("room:error", { message: `${notReady.length} racer${notReady.length === 1 ? " is" : "s are"} not ready yet.` });
+      return;
+    }
+    r.state = "countdown";
+    resetRoomRace(r);
     emitRoom(r, "race:countdown", { seconds: 3 });
+    updateRoom(r);
     r.startTimer = setTimeout(() => {
       r.state = "racing";
       r.startedAt = Date.now();
@@ -312,9 +416,16 @@ io.on("connection", (socket) => {
     const c = playerRoom.get(socket.id);
     const r = rooms.get(c);
     const p = r?.players.get(socket.id);
-    if (!r || !p || r.state !== "racing" || p.finished) return;
+    if (!r || !p || r.state !== "racing") return;
+    if (p.finished) {
+      const existing = raceResults(r);
+      const mine = existing.results.find((x) => x.id === p.id);
+      socket.emit("race:finish:ack", { duplicate: true, position: mine?.position || null, standings: existing });
+      return;
+    }
     p.finished = true;
     p.progress = 1;
+    // Completion time and ordering are server-authoritative: ignore client timestamps.
     p.finishAt = Date.now();
     p.wpm = Math.max(0, Math.min(250, Math.round(Number(d?.wpm) || p.wpm)));
     p.accuracy = Math.max(0, Math.min(100, Math.round(Number(d?.accuracy) || p.accuracy)));
@@ -323,14 +434,17 @@ io.on("connection", (socket) => {
       name: p.name,
       wpm: p.wpm,
       accuracy: p.accuracy,
-      elapsedMs: Math.max(0, Math.min(3600000, Number(d?.elapsedMs) || p.finishAt - r.startedAt)),
+      elapsedMs: Math.max(0, Math.min(3600000, p.finishAt - (r.startedAt || p.finishAt))),
       finishAt: p.finishAt,
     });
-    r.results.sort((a, b) => a.finishAt - b.finishAt);
-    emitRoom(r, "race:finish", { id: p.id, name: p.name, wpm: p.wpm, results: r.results });
-    if ([...r.players.values()].every((x) => x.finished || !x.id)) {
+    const standings = raceResults(r);
+    const mine = standings.results.find((x) => x.id === p.id);
+    socket.emit("race:finish:ack", { duplicate: false, position: mine?.position || null });
+    emitRoom(r, "race:finish", { id: p.id, name: p.name, wpm: p.wpm, position: mine?.position || null, standings });
+    if ([...r.players.values()].every((x) => x.finished)) {
       r.state = "finished";
-      emitRoom(r, "race:ended", { results: r.results });
+      r.endedAt = Date.now();
+      emitRoom(r, "race:ended", raceResults(r));
     }
     updateRoom(r);
   });
@@ -340,14 +454,7 @@ io.on("connection", (socket) => {
     if (!r || r.hostId !== socket.id) return;
     clearTimeout(r.startTimer);
     r.state = "lobby";
-    r.results = [];
-    for (const p of r.players.values()) {
-      p.progress = 0;
-      p.finished = false;
-      p.finishAt = null;
-      p.wpm = 0;
-      p.accuracy = 100;
-    }
+    resetRoomRace(r);
     emitRoom(r, "race:reset", {});
     updateRoom(r);
   });
