@@ -377,13 +377,13 @@ function connect(){if(socket)return;socket=io(SERVER_URL,{transports:["websocket
     roomState = d?.state || roomState || "lobby";
     roomRoster = Array.isArray(d?.players) ? d.players : [];
     const myId = playerId || socket?.id;
-    if(d?.hostId && myId){
+    if(myId && d?.hostId){
       host = (d.hostId === myId);
-    } else if(d?.hostId && !myId && (roomRole === "host" || host === true)){
-      // We created the room: keep host true until we learn otherwise
-      host = true;
-    } else if(d?.hostId && !myId){
-      // unknown id: don't guess false
+    } else if(myId){
+      const meInRoster = roomRoster.find(p=>p.id===myId);
+      if(meInRoster && typeof meInRoster.host === 'boolean') host = !!meInRoster.host;
+    } else if(d?.hostId && (roomRole === "host" || host === true)){
+      // keep created-host until id known
     }
     roomRole = host ? "host" : (roomCode ? "guest" : "");
     $("#connectionLabel").textContent = roomCode ? (host?('Host · '+roomCode):('Joined · '+roomCode)) : (socket?.connected?"Server connected":"Multiplayer - connect to server");
