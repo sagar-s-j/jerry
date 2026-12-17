@@ -177,7 +177,18 @@ function showStandings(standings,ended=false){
 }
 function formatDate(iso){if(!iso)return "";try{let d=new Date(iso);if(Number.isNaN(d.getTime()))return "";return d.toLocaleString()}catch(e){return ""}}
 function fetchLeaderboard(){let statusEl=$("#leaderboardStatus"),bodyEl=$("#leaderboardBody");if(!statusEl||!bodyEl)return;statusEl.classList.add("is-loading");statusEl.textContent="Loading leaderboard...";fetch(API_BASE+"/api/leaderboard?limit=20").then(async r=>{let data=null;try{data=await r.json()}catch(e){}if(!r.ok){statusEl.classList.remove("is-loading");statusEl.textContent=(data&&data.error)||"Could not load leaderboard.";bodyEl.innerHTML="";return}let rows=(data&&data.results)||[];if(!rows.length){statusEl.classList.remove("is-loading");statusEl.textContent="No results yet. Finish a race to appear here.";bodyEl.innerHTML="";return}statusEl.textContent=`Top ${rows.length} results (by WPM)`;bodyEl.innerHTML=rows.map((row,i)=>`<tr><td>${i+1}</td><td>${String(row.playerName||"Racer").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}</td><td>${row.wpm??0}</td><td>${row.accuracy??0}%</td><td>${formatRaceTime(row.raceDurationMs)}${row.createdAt?`<div style="font-size:10px;color:#738ba5;margin-top:2px">${formatDate(row.createdAt)}</div>`:""}</td></tr>`).join("")}).catch(()=>{statusEl.classList.remove("is-loading");statusEl.textContent="Could not load leaderboard (server offline?).";bodyEl.innerHTML=""})}
-function playerFromRoster(){ if(playerId){ const found = roomRoster.find(p=>p.id===playerId); if(found) return found; } const meByHost = roomRoster.find(p=>p.host && host); return meByHost || roomRoster[0] || null }
+function playerFromRoster(){
+  const myId = playerId || socket?.id;
+  if(myId){
+    const found = roomRoster.find(p=>p.id===myId);
+    if(found) return found;
+  }
+  if(host){
+    const meByHost = roomRoster.find(p=>p.host);
+    if(meByHost) return meByHost;
+  }
+  return null;
+}
 function canStartRace(){
   if(mode!=="friends"||!socket?.connected||!roomCode||!host) return false;
   if(roomState!=="lobby") return false;
@@ -306,7 +317,7 @@ function resetLocalRaceState(message){
 let hasConnectedOnce=false;
 function connect(){if(socket)return;socket=io(SERVER_URL,{transports:["websocket","polling"]});
   socket.on("connect",()=>{
-    const wasReconnect=hasConnectedOnce; hasConnectedOnce=true; playerId=socket.id;
+    const wasReconnect=hasConnectedOnce; hasConnectedOnce=true; playerId=socket?.id || playerId;
     if(wasReconnect && roomCode){
       clearLobbyView();
       resetLocalRaceState("Disconnected from room. Please rejoin.");
@@ -329,8 +340,35 @@ function connect(){if(socket)return;socket=io(SERVER_URL,{transports:["websocket
     syncStartButton();
   });
   socket.on("connect_error",()=>{Sound.error();$("#connectionLabel").textContent="Server unavailable";});
-  socket.on("room:created",d=>{playerId = d.playerId || socket?.id || playerId; roomCode=d.code;host=!!d.host;roomRole="host";roomState="lobby";roomRoster=[];lobbyNotices=[];$("#roomInput").value=d.code;$("#connectionLabel").textContent=`Host · ${d.code}`;syncLobbyPanel();pushLobbyNotice("Room created. Share the code with friends.","info");toast("Room created — share the code")});
-  socket.on("room:joined",d=>{playerId = d.playerId || socket?.id || playerId; roomCode=d.code;host=!!d.host;roomRole="guest";roomState="lobby";roomRoster=[];lobbyNotices=[];$("#roomInput").value=d.code;$("#connectionLabel").textContent=`Joined · ${d.code}`;syncLobbyPanel();pushLobbyNotice("You joined the room.","join");toast("Joined race room")});
+  socket.on("room:created",d=>{
+    playerId = d.playerId || socket?.id || playerId;
+    roomCode=d.code;
+    host = (d.host === true) || (d.playerId && d.playerId === (socket?.id));
+    if(!d.playerId && !playerId) host = true; // fallback: creator
+    roomRole="host";
+    roomState="lobby";
+    roomRoster=[];
+    lobbyNotices=[];
+    $("#roomInput").value=d.code;
+    $("#connectionLabel").textContent=`Host · ${d.code}`;
+    syncLobbyPanel();
+    pushLobbyNotice("Room created. Share the code with friends.","info");
+    toast("Room created — share the code");
+  });
+  socket.on("room:joined",d=>{
+    playerId = d.playerId || socket?.id || playerId;
+    roomCode=d.code;
+    host = false;
+    roomRole="guest";
+    roomState="lobby";
+    roomRoster=[];
+    lobbyNotices=[];
+    $("#roomInput").value=d.code;
+    $("#connectionLabel").textContent=`Joined · ${d.code}`;
+    syncLobbyPanel();
+    pushLobbyNotice("You joined the room.","join");
+    toast("Joined race room");
+  });
   socket.on("room:error",d=>toast(d.message||"Room error"));
   socket.on("room:notice",d=>{ if(mode==="friends" && roomCode) pushLobbyNotice(d?.message||"", d?.kind||"info"); });
   socket.on("room:update",d=>{
@@ -338,7 +376,15 @@ function connect(){if(socket)return;socket=io(SERVER_URL,{transports:["websocket
     if(Number.isFinite(Number(d?.capacity))) roomCapacity = Number(d.capacity);
     roomState = d?.state || roomState || "lobby";
     roomRoster = Array.isArray(d?.players) ? d.players : [];
-    host = !!(playerId && d?.hostId && d.hostId===playerId);
+    const myId = playerId || socket?.id;
+    if(d?.hostId && myId){
+      host = (d.hostId === myId);
+    } else if(d?.hostId && !myId && (roomRole === "host" || host === true)){
+      // We created the room: keep host true until we learn otherwise
+      host = true;
+    } else if(d?.hostId && !myId){
+      // unknown id: don't guess false
+    }
     roomRole = host ? "host" : (roomCode ? "guest" : "");
     $("#connectionLabel").textContent = roomCode ? (host?('Host · '+roomCode):('Joined · '+roomCode)) : (socket?.connected?"Server connected":"Multiplayer - connect to server");
     renderTrack(Math.max(5,roomRoster.length,roomCapacity||5));
