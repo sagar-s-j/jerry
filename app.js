@@ -65,11 +65,45 @@ function cleanupPeer(){if(peer){peer.destroy();peer=null}connections=[];roomRole
 function hostMessage(conn,d){if(d.type==="hello"){let slot=Math.min(4,connections.indexOf(conn)+1);players[slot]={name:d.name||names[slot],progress:0};broadcast({type:"roster",players});renderTrack(5)}if(d.type==="progress"){let slot=connections.indexOf(conn)+1;if(players[slot])players[slot].progress=d.progress;broadcast({type:"progress",slot,progress:d.progress})}if(d.type==="done"){broadcast({type:"done",name:d.name,wpm:d.wpm})}}
 function guestMessage(d){if(d.type==="full"){Sound.error();toast("Room is full (5 racers max)");return}if(d.type==="welcome"){players=d.players.reduce((o,p,i)=>(o[i]=p,o),{});$("#roomNote").textContent="Joined room "+d.room+" — host controls the start.";renderTrack(5)}if(d.type==="roster"){players=d.players;renderTrack(5)}if(d.type==="start"){beginRace(true,d.seed)}if(d.type==="progress"){let car=$("#car"+d.slot);if(car)car.style.left=(d.progress*78)+"%"}if(d.type==="done")toast(`${d.name} finished at ${d.wpm} WPM`)}
 function broadcast(d){connections.forEach(c=>{if(c.open)c.send(d)})}
-function beginRace(fromHost=false,seed){if(started&&!finished)return;Sound.start();raceId++;started=true;running=false;finished=false;resultSubmitted=false;typed="";correct=0;hostStarted=true;startAt=0;$("#typingInput").value="";$("#typingInput").disabled=false;$("#typingInput").focus();$("#results").classList.remove("show");$("#race").classList.add("show");$("#raceTitle").textContent=mode==="solo"?"Solo sprint":"Friends · live race";$("#passage").innerHTML="";drawPassage();$("#progressLabel").textContent=`0 / ${passageText.length}`;$("#wpm").textContent="0";$("#accuracy").textContent="100%";$("#timer").textContent="00:00";if(mode==="solo"){players={0:{name:"You",progress:0},1:{name:"Roshi",progress:0},2:{name:"Nova",progress:0},3:{name:"Pixel",progress:0},4:{name:"Blitz",progress:0}};renderTrack(5);startBots()}else{if(roomRole==="host"){players[0]={name:"You",progress:0};renderTrack(5);broadcast({type:"start",seed:Math.random()})}else if(!fromHost){toast("Ask the host to start the race");return}}clearInterval(timerInt);timerInt=null;$("#race").scrollIntoView({behavior:"smooth",block:"start"})}
+function beginRace(fromHost=false,seed){if(started&&!finished)return;Sound.start();raceId++;started=true;running=false;finished=false;resultSubmitted=false;typed="";correct=0;hostStarted=true;startAt=0;$("#typingInput").value="";$("#typingInput").disabled=false;$("#typingInput").focus();$("#results").classList.remove("show");$("#race").classList.add("show");$("#raceTitle").textContent=mode==="solo"?"Solo sprint":"Friends · live race";$("#passage").innerHTML="";drawPassage();$("#progressLabel").textContent=`Line 1 / ${lines.length}  ·  0 / ${passageText.length}`;$("#wpm").textContent="0";$("#accuracy").textContent="100%";$("#timer").textContent="00:00";if(mode==="solo"){players={0:{name:"You",progress:0},1:{name:"Roshi",progress:0},2:{name:"Nova",progress:0},3:{name:"Pixel",progress:0},4:{name:"Blitz",progress:0}};renderTrack(5);startBots()}else{if(roomRole==="host"){players[0]={name:"You",progress:0};renderTrack(5);broadcast({type:"start",seed:Math.random()})}else if(!fromHost){toast("Ask the host to start the race");return}}clearInterval(timerInt);timerInt=null;$("#race").scrollIntoView({behavior:"smooth",block:"start"})}
 $("#startBtn").onclick=()=>{if(mode==="friends"&&roomRole!=="host"){toast("Create a room or join a host room first");return}beginRace();};$("#againBtn").onclick=()=>{finished=false;$("#results").classList.remove("show");beginRace()};$("#resetBtn").onclick=()=>{clearInterval(botInt);clearInterval(timerInt);started=false;finished=false;$("#race").classList.remove("show");beginRace()};
-function drawPassage(){let p=$("#passage");p.innerHTML="";[...passageText].forEach((ch,i)=>{let s=document.createElement("span");s.textContent=ch;s.dataset.i=i;p.append(s)})}
-function paint(){let spans=$("#passage").children;for(let i=0;i<spans.length;i++){spans[i].className=i<typed.length?(typed[i]===passageText[i]?"correct":"wrong"):"";if(i===typed.length)spans[i].classList.add("current")}if(spans[typed.length])spans[typed.length].scrollIntoView({block:"nearest",inline:"nearest"})}
-$("#typingInput").addEventListener("input",e=>{if(!started||finished)return;let prev=typed;if(!running){running=true;startAt=Date.now();clearInterval(timerInt);timerInt=setInterval(updateTimer,250);updateTimer()}typed=e.target.value.slice(0,passageText.length);correct=[...typed].filter((c,i)=>c===passageText[i]).length;if(typed.length>prev.length)Sound.key(typed[typed.length-1]===passageText[typed.length-1]);else if(typed.length<prev.length)Sound.backspace();paint();let prog=correct/passageText.length;$("#progressLabel").textContent=`${typed.length} / ${passageText.length}`;$("#wpm").textContent=Math.round(correct/5/Math.max((Date.now()-startAt)/60000,.01));$("#accuracy").textContent=(typed.length?Math.round(correct/typed.length*100):100)+"%";let car=$("#car0");if(car)car.style.left=(prog*78)+"%";if(roomRole==="host")broadcast({type:"progress",progress:prog});if(roomRole==="guest"&&connections[0]?.open)connections[0].send({type:"progress",progress:prog});if(typed.length>=passageText.length)finishRace()});
+let lines=[];
+function buildLines(){
+  lines=[];const max=52;let i=0;
+  while(i<passageText.length){
+    let end=Math.min(i+max,passageText.length);
+    if(end<passageText.length){let sp=passageText.lastIndexOf(" ",end);if(sp>i)end=sp+1;}
+    lines.push({start:i,end:end}); i=end;
+  }
+}
+function currentLineIndex(){
+  const pos=Math.min(typed.length,Math.max(0,passageText.length-1));
+  for(let i=0;i<lines.length;i++){ if(pos>=lines[i].start && pos<lines[i].end) return i; }
+  return Math.max(0,lines.length-1);
+}
+function renderLine(li){
+  const p=$("#passage"); p.innerHTML="";
+  if(!lines[li]) return;
+  const {start,end}=lines[li];
+  for(let i=start;i<end;i++){ const sp=document.createElement("span"); sp.textContent=passageText[i]; sp.dataset.i=i; p.append(sp); }
+  paintLine();
+}
+function drawPassage(){ buildLines(); renderLine(0); }
+function paintLine(){
+  const p=$("#passage"); const spans=p.children;
+  if(!spans.length){ renderLine(currentLineIndex()); return; }
+  const first=Number(spans[0].dataset.i);
+  const li=currentLineIndex();
+  const line=lines[li];
+  if(!line || first!==line.start){ renderLine(li); return; }
+  for(let i=0;i<spans.length;i++){
+    const idx=Number(spans[i].dataset.i);
+    spans[i].className=idx<typed.length?(typed[idx]===passageText[idx]?"correct":"wrong"):"";
+    if(idx===typed.length) spans[i].classList.add("current");
+  }
+}
+function paint(){ paintLine(); }
+$("#typingInput").addEventListener("input",e=>{if(!started||finished)return;let prev=typed;if(!running){running=true;startAt=Date.now();clearInterval(timerInt);timerInt=setInterval(updateTimer,250);updateTimer()}typed=e.target.value.slice(0,passageText.length);correct=[...typed].filter((c,i)=>c===passageText[i]).length;if(typed.length>prev.length)Sound.key(typed[typed.length-1]===passageText[typed.length-1]);else if(typed.length<prev.length)Sound.backspace();paint();let prog=correct/passageText.length;$("#progressLabel").textContent=`Line ${Math.min(currentLineIndex()+1,lines.length)} / ${lines.length}  ·  ${typed.length} / ${passageText.length}`;$("#wpm").textContent=Math.round(correct/5/Math.max((Date.now()-startAt)/60000,.01));$("#accuracy").textContent=(typed.length?Math.round(correct/typed.length*100):100)+"%";let car=$("#car0");if(car)car.style.left=(prog*78)+"%";if(roomRole==="host")broadcast({type:"progress",progress:prog});if(roomRole==="guest"&&connections[0]?.open)connections[0].send({type:"progress",progress:prog});if(typed.length>=passageText.length)finishRace()});
 function updateTimer(){if(!started||!running||finished)return;let s=Math.floor((Date.now()-startAt)/1000);$("#timer").textContent=`${String(Math.floor(s/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`}
 function startBots(){clearInterval(botInt);let p=[0,0,0,0,0];for(let i=1;i<5;i++){const c=$("#car"+i);if(c)c.style.left="0%"}botInt=setInterval(()=>{if(!started||!running||finished)return;for(let i=1;i<5;i++){let wpm=botspeed[difficulty]*(.82+Math.random()*.36);p[i]+=(wpm*5/60000*400)/passageText.length;p[i]=Math.min(.995,p[i]);const c=$("#car"+i);if(c)c.style.left=(p[i]*78)+"%"}if(p.slice(1).some(x=>x>=.995))clearInterval(botInt)},400)}
 function finishRace(){Sound.finish();finished=true;started=false;running=false;clearInterval(timerInt);clearInterval(botInt);let elapsedMs=Math.max(1,Date.now()-(startAt||Date.now())),secs=Math.max(1,elapsedMs/1000),wpm=Math.round(correct/5/(secs/60)),acc=typed.length?Math.round(correct/typed.length*100):100;$("#typingInput").disabled=true;$("#resultTitle").textContent="Finish line crossed!";$("#resultText").textContent="Nice run. Every race makes your muscle memory a little sharper.";$("#finalWpm").textContent=wpm;$("#finalAccuracy").textContent=acc+"%";$("#finalTime").textContent=$("#timer").textContent;$("#results").classList.add("show");$("#results").scrollIntoView({behavior:"smooth",block:"center"});if(typeof submitRaceResult==="function"){try{submitRaceResult("You",wpm,acc,elapsedMs)}catch(e){}}if(roomRole==="guest"&&connections[0]?.open)connections[0].send({type:"done",name:"Guest",wpm});if(roomRole==="host")broadcast({type:"done",name:"You",wpm})}
