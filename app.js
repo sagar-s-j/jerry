@@ -50,6 +50,8 @@ function syncPlayerNameInput(){const inp=$("#playerNameInput");if(!inp)return;le
 const names=["You","Roshi","Nova","Pixel","Blitz"];
 let mode="solo",difficulty="easy",started=false,running=false,finished=false,startAt=0,timerInt=null,botInt=null,typed="",correct=0,roomRole="",peer=null,connections=[],roomCode="",players={},raceId=0,hostStarted=false;
 let resultSubmitted=false;
+let roomJoinable=false,hostReconnectTimer=null,hostReconnectTries=0,hostReconnecting=false,joinRetryTimer=null,joinRetryCount=0,joinCancelled=false,activeJoinConn=null;
+const HOST_RECONNECT_MAX=5,JOIN_RETRY_MAX=5;
 const botspeed={easy:27,medium:43,hard:61};
 function toast(m){let t=$("#toast");t.textContent=m;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2600)}
 const API_BASE=(location.hostname==="localhost"||location.hostname==="127.0.0.1")?"http://localhost:3000":"https://YOUR-RENDER-SERVICE.onrender.com";
@@ -63,9 +65,185 @@ function setMode(m){mode=m;$$(".mode").forEach(b=>b.classList.toggle("active",b.
 $$(".mode").forEach(b=>b.onclick=()=>setMode(b.dataset.mode));$$(".diff").forEach(b=>b.onclick=()=>{difficulty=b.dataset.diff;$$(".diff").forEach(x=>x.classList.toggle("active",x===b))});
 $("#hostBtn").onclick=hostRoom;$("#joinBtn").onclick=joinRoom;
 function makeRoomCode(){const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let out="";for(let i=0;i<5;i++) out+=chars[Math.floor(Math.random()*chars.length)];return out;}
-function hostRoom(){if(!window.Peer){Sound.error();toast("Peer connection library unavailable. Check internet.");return}cleanupPeer();roomRole="host";const myName=getPlayerName();const code=makeRoomCode();peer=new Peer("velocity-"+code,{debug:0});peer.on("open",()=>{roomCode=code;const inp=$("#roomInput");if(inp)inp.value=code;players={0:{name:myName,progress:0}};renderTrack(5);const note=$("#roomNote");if(note)note.textContent="Room created. Share code "+code+" (up to 5 racers).";setMode("friends");toast("Room ready — share code: "+code)});peer.on("connection",conn=>{conn.on("open",()=>{if(connections.length>=4){conn.send({type:"full"});conn.close();return}connections.push(conn);conn.on("data",d=>hostMessage(conn,d));conn.on("close",()=>{connections=connections.filter(c=>c!==conn);Sound.disconnect();toast("A racer disconnected")});conn.send({type:"welcome",players:Object.values(players),room:roomCode});});});peer.on("error",e=>{if(e&&e.type==="unavailable-id"){try{peer&&peer.destroy();}catch(_){}peer=null;hostRoom();return;}Sound.error();toast("Connection issue: "+((e&&e.type)||"unknown"))});}
-function joinRoom(){const codeRaw=($("#roomInput")?.value||"").trim().toUpperCase().replace(/^VELOCITY-/,"");if(!codeRaw){toast("Enter a room code first");return}if(!window.Peer){Sound.error();toast("Peer connection library unavailable.");return}cleanupPeer();roomRole="guest";roomCode=codeRaw;const inp=$("#roomInput");if(inp)inp.value=codeRaw;const myName=getPlayerName();peer=new Peer();peer.on("open",()=>{const connTarget="velocity-"+codeRaw;let c=peer.connect(connTarget,{reliable:true});connections=[c];c.on("open",()=>{c.send({type:"hello",name:myName});const note=$("#roomNote");if(note)note.textContent="Connected! Waiting for host to start.";const cl=$("#connectionLabel");if(cl)cl.textContent="Connected room";toast("Connected to race room")});c.on("data",d=>guestMessage(d));c.on("error",()=>{Sound.error();toast("Could not connect to room code")})});peer.on("error",e=>{Sound.error();toast("Peer error: "+((e&&e.type)||"unknown"))})}
-function cleanupPeer(){if(peer){peer.destroy();peer=null}connections=[];roomRole="";roomCode=""}
+function scheduleHostReconnect(code){
+  if(hostReconnectTimer||hostReconnecting||roomRole!=="host"||!peer||peer.destroyed)return;
+  if(hostReconnectTries>=HOST_RECONNECT_MAX){markRoomUnavailable("Room unavailable (connection lost). Create a new room.");Sound.error();toast("Host connection lost. Please create a new room.");try{peer&&peer.destroy()}catch(_){}peer=null;return;}
+  hostReconnecting=true;hostReconnectTries++;
+  const delay=Math.min(1000*Math.pow(2,hostReconnectTries-1),8000);
+  roomJoinable=false;
+  setRoomNote("Connection lost. Reconnecting... room code not joinable yet.");
+  setConnLabel("Reconnecting...");
+  hostReconnectTimer=setTimeout(()=>{
+    hostReconnectTimer=null;
+    if(roomRole!=="host"||!peer||peer.destroyed){hostReconnecting=false;return;}
+    try{
+      if(peer.disconnected) peer.reconnect();
+    }catch(_){hostReconnecting=false;scheduleHostReconnect(code);return;}
+    setTimeout(()=>{
+      if(roomRole!=="host"||!peer||peer.destroyed){hostReconnecting=false;return;}
+      if(peer.disconnected){hostReconnecting=false;scheduleHostReconnect(code);return;}
+      hostReconnecting=false;hostReconnectTries=0;roomJoinable=true;roomCode=code;
+      const inp=$("#roomInput");if(inp)inp.value=code;
+      setRoomNote("Room reconnected. Share code "+code+" (up to 5 racers).");
+      setConnLabel("host · "+code);
+      toast("Room reconnected. Share code: "+code);
+    },1500);
+  },delay);
+}
+function hostRoom(){if(!window.Peer){Sound.error();toast("Peer connection library unavailable. Check internet.");return}cleanupPeer();roomRole="host";const myName=getPlayerName();const code=makeRoomCode();const hostPeerId="velocity-"+code;peer=new Peer(hostPeerId,{debug:0});
+  peer.on("open",()=>{
+    if(roomRole!=="host"||!peer||peer.id!==hostPeerId) return;
+    const wasReconnecting=hostReconnecting||hostReconnectTries>0;
+    clearHostReconnect();
+    const hadPlayers=!!players[0];
+    roomCode=code;roomJoinable=true;
+    const inp=$("#roomInput");if(inp)inp.value=code;
+    if(!players[0]){players={0:{name:myName,progress:0}};renderTrack(5);} else {players[0].name=myName;}
+    setRoomNote((wasReconnecting?"Room reconnected.":"Room created.")+" Share code "+code+" (up to 5 racers).");
+    setConnLabel("host · "+code);
+    setMode("friends");
+    if(!hadPlayers) toast("Room ready — share code: "+code);
+    else if(wasReconnecting) toast("Room reconnected. Share code: "+code);
+  });
+  peer.on("connection",conn=>{conn.on("open",()=>{
+    if(roomRole!=="host"){try{conn.close()}catch(_){}return;}
+    if(connections.length>=4){try{conn.send({type:"full"});}catch(_){}try{conn.close()}catch(_){}return}
+    connections.push(conn);
+    conn.on("data",d=>hostMessage(conn,d));
+    conn.on("close",()=>{connections=connections.filter(c=>c!==conn);Sound.disconnect();toast("A racer disconnected")});
+    try{conn.send({type:"welcome",players:Object.values(players),room:roomCode});}catch(_){}
+  });});
+  peer.on("disconnected",()=>{
+    if(roomRole!=="host"||!peer||peer.destroyed) return;
+    roomJoinable=false;
+    setRoomNote("Connection lost. Reconnecting... room code not joinable yet.");
+    setConnLabel("Reconnecting...");
+    scheduleHostReconnect(code);
+  });
+  peer.on("close",()=>{
+    if(roomRole!=="host") return;
+    clearHostReconnect();
+    markRoomUnavailable("Room closed. Create a new room.");
+    toast("Room closed. Please create a new room.");
+  });
+  peer.on("error",e=>{
+    const type=(e&&e.type)||"unknown";
+    if(type==="unavailable-id"){clearHostReconnect();try{peer&&peer.destroy()}catch(_){}peer=null;roomRole="";roomJoinable=false;hostRoom();return;}
+    if(roomRole!=="host") return;
+    if(type==="network"||type==="server-error"||type==="socket-error"||type==="socket-closed"||type==="disconnected"){
+      roomJoinable=false;
+      setRoomNote("Connection issue. Reconnecting... room code not joinable yet.");
+      setConnLabel("Reconnecting...");
+      scheduleHostReconnect(code);
+      return;
+    }
+    Sound.error();toast("Connection issue: "+type);
+  });
+}
+function joinRoom(){const codeRaw=($("#roomInput")?.value||"").trim().toUpperCase().replace(/^VELOCITY-/,"");if(!codeRaw){toast("Enter a room code first");return}if(!window.Peer){Sound.error();toast("Peer connection library unavailable.");return}cleanupPeer();joinCancelled=false;joinRetryCount=0;roomRole="guest";roomCode=codeRaw;const inp=$("#roomInput");if(inp)inp.value=codeRaw;const myName=getPlayerName();
+  const connectToHost=()=>{
+    if(joinCancelled||roomRole!=="guest"||!peer||peer.destroyed) return;
+    if(peer.disconnected){try{peer.reconnect()}catch(_){} }
+    const connTarget="velocity-"+codeRaw;
+    let settled=false;
+    const conn=peer.connect(connTarget,{reliable:true});
+    activeJoinConn=conn;connections=[conn];
+    const retryOrFail=(reason)=>{
+      if(settled||joinCancelled||roomRole!=="guest"||!peer||peer.destroyed) return;
+      settled=true;
+      try{conn.close()}catch(_){}
+      if(joinRetryCount < JOIN_RETRY_MAX){
+        joinRetryCount++;
+        const delay=Math.min(1000*Math.pow(2,joinRetryCount-1),8000);
+        setRoomNote(reason==="offline"?"Host is offline or room code is unavailable. Retrying ("+joinRetryCount+"/"+JOIN_RETRY_MAX+")...":"Host not available yet. Retrying ("+joinRetryCount+"/"+JOIN_RETRY_MAX+")...");
+        joinRetryTimer=setTimeout(()=>{joinRetryTimer=null; if(!joinCancelled&&roomRole==="guest"&&peer&&!peer.destroyed) connectToHost();},delay);
+      } else {
+        clearJoinRetry();
+        Sound.error();
+        setRoomNote("Host is offline or room code is unavailable.");
+        setConnLabel("Friend room");
+        toast("Host is offline or room code is unavailable.");
+        try{peer&&peer.destroy()}catch(_){}peer=null;roomRole="";roomCode="";connections=[];activeJoinConn=null;
+      }
+    };
+    conn.on("open",()=>{
+      if(joinCancelled||roomRole!=="guest"){try{conn.close()}catch(_){}return;}
+      settled=true;clearJoinRetry();joinCancelled=false;activeJoinConn=conn;connections=[conn];
+      try{conn.send({type:"hello",name:myName});}catch(_){}
+      setRoomNote("Connected! Waiting for host to start.");
+      setConnLabel("Connected room");
+      toast("Connected to race room");
+    });
+    conn.on("data",d=>guestMessage(d));
+    conn.on("close",()=>{
+      if(joinCancelled||roomRole!=="guest") return;
+      if(!settled){retryOrFail("closed");return;}
+      Sound.disconnect();toast("Disconnected from host room");setConnLabel("Friend room");setRoomNote("Disconnected from host room.");
+    });
+    conn.on("error",()=>{ if(!settled) retryOrFail("conn-error"); });
+  };
+
+  const retryUnavailable=()=>{
+    if(joinCancelled||roomRole!=="guest"||!peer||peer.destroyed) return;
+    if(activeJoinConn){try{activeJoinConn.close()}catch(_){} activeJoinConn=null;}
+    if(joinRetryCount < JOIN_RETRY_MAX){
+      joinRetryCount++;
+      const delay=Math.min(1000*Math.pow(2,joinRetryCount-1),8000);
+      setRoomNote("Host is offline or room code is unavailable. Retrying ("+joinRetryCount+"/"+JOIN_RETRY_MAX+")...");
+      if(joinRetryTimer) clearTimeout(joinRetryTimer);
+      joinRetryTimer=setTimeout(()=>{joinRetryTimer=null; if(!joinCancelled&&roomRole==="guest"&&peer&&!peer.destroyed) connectToHost();},delay);
+    } else {
+      clearJoinRetry();
+      Sound.error();
+      setRoomNote("Host is offline or room code is unavailable.");
+      setConnLabel("Friend room");
+      toast("Host is offline or room code is unavailable.");
+      try{peer&&peer.destroy()}catch(_){}peer=null;roomRole="";roomCode="";connections=[];activeJoinConn=null;
+    }
+  };
+
+  peer=new Peer();
+  peer.on("open",()=>{ if(joinCancelled||roomRole!=="guest") return; setRoomNote("Connecting to room "+codeRaw+"..."); connectToHost(); });
+  peer.on("disconnected",()=>{
+    if(joinCancelled||roomRole!=="guest"||!peer||peer.destroyed) return;
+    try{peer.reconnect()}catch(_){}
+  });
+  peer.on("close",()=>{
+    if(joinCancelled||roomRole!=="guest") return;
+    clearJoinRetry();Sound.error();toast("Connection closed. Please try joining again.");setConnLabel("Friend room");
+  });
+  peer.on("error",e=>{
+    const type=(e&&e.type)||"unknown";
+    if(joinCancelled||roomRole!=="guest") return;
+    if(type==="peer-unavailable"){
+      retryUnavailable();
+      return;
+    }
+    if(type==="network"||type==="server-error"||type==="socket-error"||type==="socket-closed"){
+      setRoomNote("Connection issue. Retrying...");
+      return;
+    }
+    if(type==="unavailable-id"){ // rare for guest random id; retry by recreating peer
+      try{peer&&peer.destroy()}catch(_){}peer=null;
+      clearJoinRetry();joinCancelled=false;joinRetryCount=0;roomRole="guest";roomCode=codeRaw;
+      setRoomNote("Connection issue. Retrying...");
+      // simple recreate
+      peer=new Peer();
+      peer.on("open",()=>{ if(joinCancelled||roomRole!=="guest") return; connectToHost(); });
+      peer.on("disconnected",()=>{ if(joinCancelled||roomRole!=="guest"||!peer||peer.destroyed) return; try{peer.reconnect()}catch(_){} });
+      peer.on("close",()=>{ if(joinCancelled||roomRole!=="guest") return; clearJoinRetry();Sound.error();toast("Connection closed. Please try joining again.");setConnLabel("Friend room"); });
+      peer.on("error",e2=>{ const t2=(e2&&e2.type)||"unknown"; if(joinCancelled||roomRole!=="guest") return; if(t2==="peer-unavailable"){retryUnavailable();return;} if(t2==="network"||t2==="server-error"||t2==="socket-error"||t2==="socket-closed"){setRoomNote("Connection issue. Retrying...");return;} Sound.error();toast("Peer error: "+t2); });
+      return;
+    }
+    Sound.error();toast("Peer error: "+type);
+  });
+}
+function clearHostReconnect(){hostReconnecting=false;hostReconnectTries=0;if(hostReconnectTimer){clearTimeout(hostReconnectTimer);hostReconnectTimer=null;}}
+function clearJoinRetry(){joinCancelled=true;if(joinRetryTimer){clearTimeout(joinRetryTimer);joinRetryTimer=null;}joinRetryCount=0;activeJoinConn=null;}
+function setRoomNote(msg){const note=$("#roomNote");if(note)note.textContent=msg;}
+function setConnLabel(msg){const cl=$("#connectionLabel");if(cl)cl.textContent=msg;}
+function markRoomUnavailable(msg){roomJoinable=false;roomCode="";const inp=$("#roomInput");if(inp)inp.value="";setConnLabel("Friend room");setRoomNote(msg||"Room unavailable. Create a new room.");}
+function cleanupPeer(){clearHostReconnect();clearJoinRetry();try{connections.forEach(c=>{try{c.close()}catch(_){}})}catch(_){}if(peer){try{peer.destroy()}catch(_){}peer=null}connections=[];roomRole="";roomCode="";roomJoinable=false;activeJoinConn=null;}
 function hostMessage(conn,d){if(d.type==="hello"){let slot=Math.min(4,connections.indexOf(conn)+1);players[slot]={name:d.name||names[slot],progress:0};broadcast({type:"roster",players});renderTrack(5)}if(d.type==="progress"){let slot=connections.indexOf(conn)+1;if(players[slot])players[slot].progress=d.progress;broadcast({type:"progress",slot,progress:d.progress})}if(d.type==="done"){broadcast({type:"done",name:d.name,wpm:d.wpm})}}
 function guestMessage(d){if(d.type==="full"){Sound.error();toast("Room is full (5 racers max)");return}if(d.type==="welcome"){players=d.players.reduce((o,p,i)=>(o[i]=p,o),{});$("#roomNote").textContent="Joined room "+d.room+" — host controls the start.";renderTrack(5)}if(d.type==="roster"){players=d.players;renderTrack(5)}if(d.type==="start"){beginRace(true,d.seed)}if(d.type==="progress"){let car=$("#car"+d.slot);if(car)car.style.left=(d.progress*78)+"%"}if(d.type==="done")toast(`${d.name} finished at ${d.wpm} WPM`)}
 function broadcast(d){connections.forEach(c=>{if(c.open)c.send(d)})}
@@ -116,3 +294,6 @@ syncPlayerNameInput();
 syncSoundButton();
 $("#soundBtn").onclick=()=>{const on=Sound.toggle();syncSoundButton();toast(on?"Sound effects enabled":"Sound effects muted")};
 $$(".mode,.diff,.secondary,.primary,.text-btn,.icon-btn:not(#soundBtn)").forEach(b=>b.addEventListener("click",()=>Sound.click()));
+function handlePageLeave(){ try{cleanupPeer()}catch(_){} }
+window.addEventListener("pagehide",handlePageLeave);
+window.addEventListener("beforeunload",handlePageLeave);
