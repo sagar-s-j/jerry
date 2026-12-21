@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@1,95,900;0,100,700;0,100,900&family=Figtree:wght@400;500;600;700;800;900&family=DM+Mono:wght@400;500&family=Kaushan+Script&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <div class="ambient a1"></div><div class="ambient a2"></div>
@@ -43,6 +43,8 @@
     </div>
     <div class="setup-grid">
       <div class="difficulty-wrap">
+        <label for="playerNameInput">YOUR NAME</label>
+        <input id="playerNameInput" class="name-input" type="text" placeholder="Enter your name" maxlength="18" autocomplete="nickname" spellcheck="false">
         <label>BOT DIFFICULTY</label>
         <div class="difficulty">
           <button class="diff active" data-diff="easy"><b>Easy</b><small>Warm-up</small></button>
@@ -59,7 +61,7 @@
             <button class="secondary" id="joinBtn">Join</button>
           </div>
         </div>
-        <div class="room-note" id="roomNote">Race with up to 5 people. Create or join a room.</div>
+        <div class="room-note" id="roomNote">Race with up to 5 people. Create a room for a short code, or join with one.</div>
       </div>
     </div>
     <div class="setup-footer">
