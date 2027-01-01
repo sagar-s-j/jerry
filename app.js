@@ -52,6 +52,8 @@ let mode="solo",difficulty="easy",started=false,running=false,finished=false,sta
 let resultSubmitted=false;
 let roomJoinable=false,hostReconnectTimer=null,hostReconnectTries=0,hostReconnecting=false,joinRetryTimer=null,joinRetryCount=0,joinCancelled=false,activeJoinConn=null;
 const HOST_RECONNECT_MAX=5,JOIN_RETRY_MAX=5;
+let mySlot=0; // host=0, guest assigned by host
+let raceStandings=null, localFinishSent=false, raceStartWall=0;
 const botspeed={easy:27,medium:43,hard:61};
 function toast(m){let t=$("#toast");t.textContent=m;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2600)}
 const API_BASE=(location.hostname==="localhost"||location.hostname==="127.0.0.1")?"http://localhost:3000":"https://YOUR-RENDER-SERVICE.onrender.com";
@@ -60,7 +62,27 @@ function formatRaceTime(ms){let s=Math.max(0,Math.floor((Number(ms)||0)/1000));r
 function formatDate(iso){if(!iso)return "";try{let d=new Date(iso);if(Number.isNaN(d.getTime()))return "";return d.toLocaleString()}catch(e){return ""}}
 function fetchLeaderboard(){let statusEl=$("#leaderboardStatus"),bodyEl=$("#leaderboardBody");if(!statusEl||!bodyEl)return;statusEl.textContent="Loading leaderboard…";fetch(API_BASE+"/api/leaderboard?limit=20").then(async r=>{let data=null;try{data=await r.json()}catch(e){}if(!r.ok){statusEl.textContent=(data&&data.error)||"Could not load leaderboard.";bodyEl.innerHTML="";return}let rows=(data&&data.results)||[];if(!rows.length){statusEl.textContent="No results yet. Finish a race to appear here.";bodyEl.innerHTML="";return}statusEl.textContent=`Top ${rows.length} results (by WPM)`;bodyEl.innerHTML=rows.map((row,i)=>`<tr><td>${i+1}</td><td>${String(row.playerName||"Racer").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}</td><td>${row.wpm??0}</td><td>${row.accuracy??0}%</td><td>${formatRaceTime(row.raceDurationMs)}${row.createdAt?`<div style="font-size:10px;color:#738ba5;margin-top:2px">${formatDate(row.createdAt)}</div>`:""}</td></tr>`).join("")}).catch(()=>{statusEl.textContent="Could not load leaderboard (server offline?).";bodyEl.innerHTML=""})}
 function carSVG(color){return `<svg viewBox="0 0 120 42" aria-hidden="true"><ellipse cx="60" cy="35" rx="48" ry="4" fill="#09121b55"/><path d="M12 26 L18 17 Q25 11 42 10 L70 8 Q83 10 94 20 L108 23 Q113 25 112 31 L108 34 L10 34Z" fill="${color}"/><path d="M32 17 L45 12 L68 11 Q79 12 87 21 L31 21Z" fill="#183345"/><path d="M49 12 L48 21 M70 11 L78 21" stroke="#a6d8e1" stroke-width="1.4"/><circle cx="31" cy="33" r="8" fill="#101b27"/><circle cx="31" cy="33" r="4" fill="#9aa9b5"/><circle cx="91" cy="33" r="8" fill="#101b27"/><circle cx="91" cy="33" r="4" fill="#9aa9b5"/><path d="M106 25h5v5h-5" fill="#ffe8a4"/></svg>`}
-function renderTrack(count=5){let lane=$("#lanes");lane.innerHTML="";$("#legend").innerHTML="";for(let i=0;i<count;i++){let row=document.createElement("div");row.className="car-row"+(i===0?" you":"");row.dataset.id=i;row.innerHTML=`<div class="car-name">${players[i]?.name||names[i]}</div><div class="car" id="car${i}" style="left:${(players[i]?.progress||0)*78}%">${carSVG(colors[i])}</div>`;lane.append(row);let li=document.createElement("div");li.className="legend-item";li.innerHTML=`<i class="legend-dot" style="background:${colors[i]}"></i>${players[i]?.name||names[i]}`;$("#legend").append(li)}}
+function escapeHtml(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+function renderTrack(count=5){
+  let lane=$("#lanes"); if(!lane) return;
+  lane.innerHTML=""; const leg=$("#legend"); if(leg) leg.innerHTML="";
+  const activeIds=(mode==='friends'&&roomRole)?Object.keys(players).map(Number).filter(n=>!Number.isNaN(n)).sort((a,b)=>a-b):[0,1,2,3,4];
+  const maxId=activeIds.length?Math.max(...activeIds)+1:count;
+  const n=Math.max(count, maxId);
+  for(let i=0;i<n;i++){
+    if(mode==='friends'&&roomRole && !players[i]) continue;
+    const p=players[i]||{};
+    const isYou=(mode==='solo'&&i===0) || (mode==='friends'&&roomRole && i===mySlot);
+    const label=escapeHtml(p.name || names[i] || ('Racer '+(i+1)));
+    let row=document.createElement("div");
+    const color=colors[i%colors.length];
+    row.className="car-row"+(isYou?" you":"");
+    row.dataset.id=i;
+    row.innerHTML='<div class="car-name" title="'+label+'" style="border-left:3px solid '+color+'">'+label+(isYou?' <span class="you-tag">YOU</span>':'')+'</div><div class="car" id="car'+i+'" style="left:'+(Math.max(0,Math.min(1,p.progress||0))*78)+'%">'+carSVG(color)+'</div>';
+    lane.append(row);
+    if(leg){let li=document.createElement("div");li.className="legend-item"+(isYou?" you":"");li.innerHTML='<i class="legend-dot" style="background:'+colors[i%colors.length]+'"></i><span>'+label+'</span>'+(isYou?'<span class="legend-you">YOU</span>':'');leg.append(li)}
+  }
+}
 function setMode(m){mode=m;$$(".mode").forEach(b=>b.classList.toggle("active",b.dataset.mode===m));$("#roomControls").style.opacity=m==="friends"?"1":".42";$("#roomControls").style.pointerEvents=m==="friends"?"auto":"none";$("#connectionLabel").textContent=m==="solo"?"Practice mode":roomRole?`${roomRole} · ${roomCode}`:"Friend room";}
 $$(".mode").forEach(b=>b.onclick=()=>setMode(b.dataset.mode));$$(".diff").forEach(b=>b.onclick=()=>{difficulty=b.dataset.diff;$$(".diff").forEach(x=>x.classList.toggle("active",x===b))});
 $("#hostBtn").onclick=hostRoom;$("#joinBtn").onclick=joinRoom;
@@ -90,28 +112,31 @@ function scheduleHostReconnect(code){
     },1500);
   },delay);
 }
-function hostRoom(){if(!window.Peer){Sound.error();toast("Peer connection library unavailable. Check internet.");return}cleanupPeer();roomRole="host";const myName=getPlayerName();const code=makeRoomCode();const hostPeerId="velocity-"+code;peer=new Peer(hostPeerId,{debug:0});
+function hostRoom(){if(!window.Peer){Sound.error();toast("Peer connection library unavailable. Check internet.");return}cleanupPeer();roomRole="host";mySlot=0;const myName=getPlayerName();const code=makeRoomCode();const hostPeerId="velocity-"+code;peer=new Peer(hostPeerId,{debug:0});
   peer.on("open",()=>{
     if(roomRole!=="host"||!peer||peer.id!==hostPeerId) return;
     const wasReconnecting=hostReconnecting||hostReconnectTries>0;
     clearHostReconnect();
     const hadPlayers=!!players[0];
-    roomCode=code;roomJoinable=true;
+    roomCode=code;roomJoinable=true;mySlot=0;
     const inp=$("#roomInput");if(inp)inp.value=code;
-    if(!players[0]){players={0:{name:myName,progress:0}};renderTrack(5);} else {players[0].name=myName;}
+    if(!players[0]){players={0:{name:myName,progress:0,wpm:0,acc:100,done:false}};renderTrack(2);} else {players[0].name=myName;}
     setRoomNote((wasReconnecting?"Room reconnected.":"Room created.")+" Share code "+code+" (up to 5 racers).");
     setConnLabel("host · "+code);
     setMode("friends");
     if(!hadPlayers) toast("Room ready — share code: "+code);
-    else if(wasReconnecting) toast("Room reconnected. Share code: "+code);
+    else if(wasReconnecting){ toast("Room reconnected. Share code: "+code); broadcastState(); }
   });
   peer.on("connection",conn=>{conn.on("open",()=>{
     if(roomRole!=="host"){try{conn.close()}catch(_){}return;}
     if(connections.length>=4){try{conn.send({type:"full"});}catch(_){}try{conn.close()}catch(_){}return}
+    connections=connections.filter(c=>c&&c!==conn&&c.open);
+    conn._slot=null;
     connections.push(conn);
     conn.on("data",d=>hostMessage(conn,d));
-    conn.on("close",()=>{connections=connections.filter(c=>c!==conn);Sound.disconnect();toast("A racer disconnected")});
-    try{conn.send({type:"welcome",players:Object.values(players),room:roomCode});}catch(_){}
+    conn.on("close",()=>{connections=connections.filter(c=>c!==conn); const slot=conn._slot; if(slot!=null && players[slot]){ players[slot].disconnected=true; players[slot].progress=players[slot].progress||0; } Sound.disconnect(); toast("A racer disconnected"); broadcastState(); if(roomRole==='host'&&started&&!finished){ const standings=buildStandings(); const allDone=standings.filter(r=>!r.done && !r.disconnected).length===0; broadcast({type:'results',standings,final:allDone}); showResults(standings,allDone); } });
+    conn.on("error",()=>{});
+    try{conn.send({type:"welcome",room:roomCode, state:roomState()});}catch(_){}
   });});
   peer.on("disconnected",()=>{
     if(roomRole!=="host"||!peer||peer.destroyed) return;
@@ -140,7 +165,7 @@ function hostRoom(){if(!window.Peer){Sound.error();toast("Peer connection librar
     Sound.error();toast("Connection issue: "+type);
   });
 }
-function joinRoom(){const codeRaw=($("#roomInput")?.value||"").trim().toUpperCase().replace(/^VELOCITY-/,"");if(!codeRaw){toast("Enter a room code first");return}if(!window.Peer){Sound.error();toast("Peer connection library unavailable.");return}cleanupPeer();joinCancelled=false;joinRetryCount=0;roomRole="guest";roomCode=codeRaw;const inp=$("#roomInput");if(inp)inp.value=codeRaw;const myName=getPlayerName();
+function joinRoom(){const codeRaw=($("#roomInput")?.value||"").trim().toUpperCase().replace(/^VELOCITY-/,"");if(!codeRaw){toast("Enter a room code first");return}if(!window.Peer){Sound.error();toast("Peer connection library unavailable.");return}cleanupPeer();joinCancelled=false;joinRetryCount=0;roomRole="guest";mySlot=-1;roomCode=codeRaw;const inp=$("#roomInput");if(inp)inp.value=codeRaw;const myName=getPlayerName();
   const connectToHost=()=>{
     if(joinCancelled||roomRole!=="guest"||!peer||peer.destroyed) return;
     if(peer.disconnected){try{peer.reconnect()}catch(_){} }
@@ -243,12 +268,170 @@ function clearJoinRetry(){joinCancelled=true;if(joinRetryTimer){clearTimeout(joi
 function setRoomNote(msg){const note=$("#roomNote");if(note)note.textContent=msg;}
 function setConnLabel(msg){const cl=$("#connectionLabel");if(cl)cl.textContent=msg;}
 function markRoomUnavailable(msg){roomJoinable=false;roomCode="";const inp=$("#roomInput");if(inp)inp.value="";setConnLabel("Friend room");setRoomNote(msg||"Room unavailable. Create a new room.");}
-function cleanupPeer(){clearHostReconnect();clearJoinRetry();try{connections.forEach(c=>{try{c.close()}catch(_){}})}catch(_){}if(peer){try{peer.destroy()}catch(_){}peer=null}connections=[];roomRole="";roomCode="";roomJoinable=false;activeJoinConn=null;}
-function hostMessage(conn,d){if(d.type==="hello"){let slot=Math.min(4,connections.indexOf(conn)+1);players[slot]={name:d.name||names[slot],progress:0};broadcast({type:"roster",players});renderTrack(5)}if(d.type==="progress"){let slot=connections.indexOf(conn)+1;if(players[slot])players[slot].progress=d.progress;broadcast({type:"progress",slot,progress:d.progress})}if(d.type==="done"){broadcast({type:"done",name:d.name,wpm:d.wpm})}}
-function guestMessage(d){if(d.type==="full"){Sound.error();toast("Room is full (5 racers max)");return}if(d.type==="welcome"){players=d.players.reduce((o,p,i)=>(o[i]=p,o),{});$("#roomNote").textContent="Joined room "+d.room+" — host controls the start.";renderTrack(5)}if(d.type==="roster"){players=d.players;renderTrack(5)}if(d.type==="start"){beginRace(true,d.seed)}if(d.type==="progress"){let car=$("#car"+d.slot);if(car)car.style.left=(d.progress*78)+"%"}if(d.type==="done")toast(`${d.name} finished at ${d.wpm} WPM`)}
-function broadcast(d){connections.forEach(c=>{if(c.open)c.send(d)})}
-function beginRace(fromHost=false,seed){if(started&&!finished)return;Sound.start();raceId++;started=true;running=false;finished=false;resultSubmitted=false;typed="";correct=0;hostStarted=true;startAt=0;$("#typingInput").value="";$("#typingInput").disabled=false;$("#typingInput").focus();$("#results").classList.remove("show");$("#race").classList.add("show");$("#raceTitle").textContent=mode==="solo"?"Solo sprint":"Friends · live race";$("#passage").innerHTML="";drawPassage();$("#progressLabel").textContent=`Line 1 / ${lines.length}  ·  0 / ${passageText.length}`;$("#wpm").textContent="0";$("#accuracy").textContent="100%";$("#timer").textContent="00:00";if(mode==="solo"){players={0:{name:getPlayerName(),progress:0},1:{name:"Roshi",progress:0},2:{name:"Nova",progress:0},3:{name:"Pixel",progress:0},4:{name:"Blitz",progress:0}};renderTrack(5);startBots()}else{if(roomRole==="host"){players[0]={name:getPlayerName(),progress:0};renderTrack(5);broadcast({type:"start",seed:Math.random()})}else if(!fromHost){toast("Ask the host to start the race");return}}clearInterval(timerInt);timerInt=null;$("#race").scrollIntoView({behavior:"smooth",block:"start"})}
-$("#startBtn").onclick=()=>{if(mode==="friends"&&roomRole!=="host"){toast("Create a room or join a host room first");return}beginRace();};$("#againBtn").onclick=()=>{finished=false;$("#results").classList.remove("show");beginRace()};$("#resetBtn").onclick=()=>{clearInterval(botInt);clearInterval(timerInt);started=false;finished=false;$("#race").classList.remove("show");beginRace()};
+function cleanupPeer(){clearHostReconnect();clearJoinRetry();try{connections.forEach(c=>{try{c.close()}catch(_){}})}catch(_){}if(peer){try{peer.destroy()}catch(_){}peer=null}connections=[];roomRole="";roomCode="";roomJoinable=false;activeJoinConn=null;mySlot=0;raceStandings=null;localFinishSent=false;players={};}
+function roomState(){
+  const list=Object.keys(players).map(Number).sort((a,b)=>a-b).map(i=>({slot:i,name:players[i].name||('Racer '+(i+1)),progress:+(players[i].progress||0),wpm:+(players[i].wpm||0),acc:+(players[i].acc||100),done:!!players[i].done,finishedAt:players[i].finishedAt||null,elapsedMs:players[i].elapsedMs||null,disconnected:!!players[i].disconnected}));
+  return {room:roomCode,players:list,hostSlot:0,started:!!started,finished:!!finished};
+}
+function applyRoomState(state){
+  if(!state||!Array.isArray(state.players)) return;
+  const next={};
+  state.players.forEach(p=>{ if(p&&typeof p.slot==='number') next[p.slot]={name:p.name||('Racer '+(p.slot+1)),progress:+(p.progress||0),wpm:+(p.wpm||0),acc:+(p.acc||100),done:!!p.done,finishedAt:p.finishedAt||null,elapsedMs:p.elapsedMs||null,disconnected:!!p.disconnected}; });
+  players=next;
+  renderTrack(Math.max(2,Object.keys(players).length));
+}
+function setCarProgress(slot,progress){
+  const car=$("#car"+slot); if(car) car.style.left=(Math.max(0,Math.min(1,+progress||0))*78)+"%";
+}
+function broadcastState(){ broadcast({type:'state', state:roomState()}); }
+function buildStandings(){
+  const ids=Object.keys(players).map(Number).sort((a,b)=>a-b);
+  const rows=ids.map(id=>{ const p=players[id]||{}; return {slot:id,name:p.name||('Racer '+(id+1)),wpm:+(p.wpm||0),acc:+(p.acc||100),done:!!p.done,finishedAt:p.finishedAt||null,elapsedMs:p.elapsedMs||null,disconnected:!!p.disconnected,progress:+(p.progress||0)}; });
+  const doneRows=rows.filter(r=>r.done && r.finishedAt!=null).sort((a,b)=>a.finishedAt-b.finishedAt || b.wpm-a.wpm || b.acc-a.acc || a.slot-b.slot);
+  const dnfRows=rows.filter(r=>!(r.done && r.finishedAt!=null)).sort((a,b)=>b.progress-a.progress || b.wpm-a.wpm || a.slot-b.slot);
+  return doneRows.concat(dnfRows).map((r,i)=>Object.assign({},r,{place:i+1}));
+}
+function renderPodium(standings, final){
+  const rows=(Array.isArray(standings)?standings:[]).map(r=>Object.assign({},r,{isYou:r.slot===mySlot}));
+  const podium=$("#podium"); if(podium){ podium.innerHTML = rows.map(r=>{
+    const medal=r.place===1?'🥇':r.place===2?'🥈':r.place===3?'🥉':('#'+r.place);
+    const status=r.done?'<span class="podium-time">FINISHED</span>':(r.disconnected?'<span class="podium-dnf">DISCONNECTED</span>':'<span class="podium-dnf">DNF</span>');
+    return '<div class="podium-row '+(r.isYou?'you ':'')+'place-'+r.place+'"><div class="podium-place">'+medal+'</div><div class="podium-name">'+escapeHtml(r.name)+(r.isYou?' <span class="you-tag">YOU</span>':'')+'</div><div class="podium-stats"><span>'+r.wpm+' WPM</span><span>'+r.acc+'%</span>'+status+'</div></div>';
+  }).join(''); }
+  const title=$("#resultTitle"); if(title) title.textContent = final? ((rows.find(r=>r.isYou&&r.place===1))?'You won! 🏆':'Race results') : 'Race standings';
+  const text=$("#resultText"); if(text) text.textContent = final? 'Final standings for this race.' : 'Live standings — waiting for other racers to finish...';
+}
+function showResults(standings, final){
+  raceStandings=standings;
+  renderPodium(standings, !!final);
+  const me=(Array.isArray(standings)?standings:[]).find(r=>r.slot===mySlot);
+  if(me){ $("#finalWpm").textContent=me.wpm||0; $("#finalAccuracy").textContent=(me.acc||0)+"%"; if(me.done){ const ms=me.elapsedMs!=null?+me.elapsedMs:(me.finishedAt!=null&&raceStartWall?me.finishedAt-raceStartWall:null); if(ms!=null) $("#finalTime").textContent=formatRaceTime(Math.max(0,ms)); } }
+  $("#results").classList.add("show");
+}
+function handleFinishReport(slot, payload){
+  if(!players[slot]) players[slot]={name:'Racer '+(slot+1),progress:0};
+  const standingsNow=buildStandings();
+  if(players[slot].done){
+    const conn=connections.find(c=>c&&c._slot===slot);
+    if(conn&&conn.open){ try{conn.send({type:'results', standings:standingsNow, final:standingsNow.filter(r=>!r.done && !r.disconnected).length===0});}catch(_){} }
+    return;
+  }
+  const now=Date.now();
+  const elapsed=(payload && typeof payload.elapsedMs==='number')?Math.max(0,payload.elapsedMs):Math.max(0,now-(raceStartWall||now));
+  players[slot].done=true;
+  players[slot].elapsedMs=elapsed;
+  // Host timeline is authoritative; durations avoid wall-clock skew between machines.
+  players[slot].finishedAt=raceStartWall?(raceStartWall+elapsed):now;
+  players[slot].wpm=+(payload&&payload.wpm)||players[slot].wpm||0;
+  players[slot].acc=+(payload&&payload.acc)||players[slot].acc||100;
+  players[slot].progress=1;
+  players[slot].name=((payload&&payload.name)||players[slot].name||('Racer '+(slot+1))).toString().slice(0,18);
+  setCarProgress(slot,1);
+  const standings=buildStandings();
+  const allDone = standings.filter(r=>!r.done && !r.disconnected).length===0;
+  broadcast({type:'results', standings, final:allDone});
+  showResults(standings, allDone);
+}
+function hostMessage(conn,d){
+  if(!d||!d.type) return;
+  if(d.type==="hello"){
+    let slot=conn._slot;
+    if(slot==null){
+      slot=null;
+      for(let i=1;i<=4;i++){
+        if(!connections.some(c=>c&&c!==conn&&c._slot===i&&c.open)){slot=i;break;}
+      }
+      if(slot==null){ try{conn.send({type:'full'});}catch(_){} try{conn.close()}catch(_){} return; }
+      conn._slot=slot;
+    }
+    players[slot]={name:(d.name||('Racer '+(slot+1))).toString().slice(0,18),progress:0,wpm:0,acc:100,done:false,finishedAt:null,elapsedMs:null,disconnected:false};
+    try{conn.send({type:'welcome', room:roomCode, you:slot, state:roomState()});}catch(_){}
+    broadcastState();
+    renderTrack(Math.max(2,Object.keys(players).length));
+    return;
+  }
+  const slot=conn._slot;
+  if(slot==null) return;
+  if(d.type==="progress"){
+    if(!players[slot]) players[slot]={name:'Racer '+(slot+1),progress:0,wpm:0,acc:100,done:false};
+    if(players[slot].done) return;
+    players[slot].progress=Math.max(0,Math.min(1,+d.progress||0));
+    if(typeof d.wpm==='number') players[slot].wpm=d.wpm;
+    if(typeof d.acc==='number') players[slot].acc=d.acc;
+    // relay to other guests and update host's own car row
+    connections.forEach(c=>{ if(c&&c.open&&c!==conn){ try{c.send({type:'progress',slot,progress:players[slot].progress,wpm:players[slot].wpm,acc:players[slot].acc});}catch(_){}} });
+    setCarProgress(slot,players[slot].progress);
+    return;
+  }
+  if(d.type==="finish"){
+    handleFinishReport(slot, d);
+    return;
+  }
+}
+function guestMessage(d){
+  if(!d||!d.type) return;
+  if(d.type==="full"){Sound.error();toast("Room is full (5 racers max)"); try{cleanupPeer();}catch(_){} return}
+  if(d.type==="welcome"){
+    roomCode=d.room||roomCode;
+    if(typeof d.you==='number') mySlot=d.you;
+    if(d.state) applyRoomState(d.state);
+    setRoomNote("Joined room "+roomCode+" — host controls the start.");
+    toast("Joined race room");
+    return;
+  }
+  if(d.type==="state"){
+    if(typeof d.you==='number') mySlot=d.you;
+    if(d.state) applyRoomState(d.state);
+    else if(Array.isArray(d.players)) applyRoomState({players:d.players,room:d.room});
+    return;
+  }
+  if(d.type==="start"){ if(typeof d.you==='number') mySlot=d.you; beginRace(true,d); return; }
+  if(d.type==="progress"){
+    const slot=d.slot;
+    if(typeof slot!=='number') return;
+    if(!players[slot]) players[slot]={name:'Racer '+(slot+1),progress:0,wpm:0,acc:100,done:false};
+    if(players[slot].done) return;
+    players[slot].progress=Math.max(0,Math.min(1,+d.progress||0));
+    if(typeof d.wpm==='number') players[slot].wpm=d.wpm;
+    if(typeof d.acc==='number') players[slot].acc=d.acc;
+    setCarProgress(slot,players[slot].progress);
+    return;
+  }
+  if(d.type==="results"){
+    raceStandings=d.standings||d.results||[];
+    showResults(raceStandings, !!d.final);
+    return;
+  }
+}
+function broadcast(d){connections.forEach(c=>{if(c&&c.open){try{c.send(d)}catch(_){}}})}
+function beginRace(fromHost=false,seedOrPayload){if(started&&!finished)return;Sound.start();raceId++;started=true;running=false;finished=false;resultSubmitted=false;localFinishSent=false;raceStandings=null;typed="";correct=0;hostStarted=true;startAt=0;raceStartWall=Date.now();$("#typingInput").value="";$("#typingInput").disabled=false;$("#typingInput").focus();$("#results").classList.remove("show");const pod=$("#podium");if(pod)pod.innerHTML="";$("#race").classList.add("show");$("#raceTitle").textContent=mode==="solo"?"Solo sprint":"Friends · live race";$("#passage").innerHTML="";drawPassage();$("#progressLabel").textContent=`Line 1 / ${lines.length}  ·  0 / ${passageText.length}`;$("#wpm").textContent="0";$("#accuracy").textContent="100%";$("#timer").textContent="00:00";
+  if(mode==="solo"){
+    mySlot=0;
+    players={0:{name:getPlayerName(),progress:0,wpm:0,acc:100,done:false},1:{name:"Roshi",progress:0,wpm:0,acc:100,done:false},2:{name:"Nova",progress:0,wpm:0,acc:100,done:false},3:{name:"Pixel",progress:0,wpm:0,acc:100,done:false},4:{name:"Blitz",progress:0,wpm:0,acc:100,done:false}};
+    renderTrack(5);startBots();
+  }else{
+    if(roomRole==="host"){
+      mySlot=0;
+      if(!players[0]) players[0]={name:getPlayerName(),progress:0,wpm:0,acc:100,done:false};
+      players[0].name=getPlayerName(); players[0].progress=0; players[0].wpm=0; players[0].acc=100; players[0].done=false; players[0].finishedAt=null; players[0].elapsedMs=null; players[0].disconnected=false;
+      Object.keys(players).forEach(k=>{ const n=Number(k); if(n!==0){ players[n].progress=0; players[n].wpm=0; players[n].acc=100; players[n].done=false; players[n].finishedAt=null; players[n].elapsedMs=null; players[n].disconnected=false; }});
+      renderTrack(Math.max(2,Object.keys(players).length));
+      connections.forEach(c=>{ if(c&&c.open&&c._slot!=null){ try{c.send({type:'start', seed:Math.random(), you:c._slot, state:roomState()});}catch(_){}} });
+    }else if(!fromHost){
+      toast("Ask the host to start the race");return;
+    } else {
+      const payload=(seedOrPayload && typeof seedOrPayload==='object')?seedOrPayload:{seed:seedOrPayload};
+      if(typeof payload.you==='number') mySlot=payload.you;
+      if(payload.state) applyRoomState(payload.state);
+      Object.keys(players).forEach(k=>{ const n=Number(k); players[n].progress=0; players[n].wpm=0; players[n].acc=100; players[n].done=false; players[n].finishedAt=null; players[n].elapsedMs=null; players[n].disconnected=false; });
+      renderTrack(Math.max(2,Object.keys(players).length));
+    }
+  }
+  clearInterval(timerInt);timerInt=null;$("#race").scrollIntoView({behavior:"smooth",block:"start"});
+}
+$("#startBtn").onclick=()=>{if(mode==="friends"&&roomRole!=="host"){toast("Create a room or join a host room first");return}beginRace();};
+$("#againBtn").onclick=()=>{if(mode==="friends"&&roomRole!=="host"){toast("Ask the host to start the next race");return}finished=false;localFinishSent=false;$("#results").classList.remove("show");beginRace()};
+$("#resetBtn").onclick=()=>{if(mode==="friends"&&roomRole!=="host"){toast("Only the host can reset the race");return}clearInterval(botInt);clearInterval(timerInt);started=false;finished=false;localFinishSent=false;$("#race").classList.remove("show");beginRace()};
 let lines=[];
 function buildLines(){
   lines=[];const max=52;let i=0;
@@ -285,10 +468,46 @@ function paintLine(){
   }
 }
 function paint(){ paintLine(); }
-$("#typingInput").addEventListener("input",e=>{if(!started||finished)return;let prev=typed;if(!running){running=true;startAt=Date.now();clearInterval(timerInt);timerInt=setInterval(updateTimer,250);updateTimer()}typed=e.target.value.slice(0,passageText.length);correct=[...typed].filter((c,i)=>c===passageText[i]).length;if(typed.length>prev.length)Sound.key(typed[typed.length-1]===passageText[typed.length-1]);else if(typed.length<prev.length)Sound.backspace();paint();let prog=correct/passageText.length;$("#progressLabel").textContent=`Line ${Math.min(currentLineIndex()+1,lines.length)} / ${lines.length}  ·  ${typed.length} / ${passageText.length}`;$("#wpm").textContent=Math.round(correct/5/Math.max((Date.now()-startAt)/60000,.01));$("#accuracy").textContent=(typed.length?Math.round(correct/typed.length*100):100)+"%";let car=$("#car0");if(car)car.style.left=(prog*78)+"%";if(roomRole==="host")broadcast({type:"progress",progress:prog});if(roomRole==="guest"&&connections[0]?.open)connections[0].send({type:"progress",progress:prog});if(typed.length>=passageText.length)finishRace()});
+$("#typingInput").addEventListener("input",e=>{if(!started||finished)return;let prev=typed;if(!running){running=true;startAt=Date.now();clearInterval(timerInt);timerInt=setInterval(updateTimer,250);updateTimer()}typed=e.target.value.slice(0,passageText.length);correct=[...typed].filter((c,i)=>c===passageText[i]).length;if(typed.length>prev.length)Sound.key(typed[typed.length-1]===passageText[typed.length-1]);else if(typed.length<prev.length)Sound.backspace();paint();let prog=correct/passageText.length;$("#progressLabel").textContent=`Line ${Math.min(currentLineIndex()+1,lines.length)} / ${lines.length}  ·  ${typed.length} / ${passageText.length}`;const wpmNow=Math.round(correct/5/Math.max((Date.now()-startAt)/60000,.01)); const accNow=(typed.length?Math.round(correct/typed.length*100):100); $("#wpm").textContent=wpmNow;$("#accuracy").textContent=accNow+"%"; const slot=(mode==='friends'&&roomRole)?mySlot:0; setCarProgress(slot,prog); if(players[slot]){players[slot].progress=prog; players[slot].wpm=wpmNow; players[slot].acc=accNow;} if(mode==='friends'&&roomRole==='host'){ broadcast({type:'progress',slot:0,progress:prog,wpm:wpmNow,acc:accNow}); } if(mode==='friends'&&roomRole==='guest'&&connections[0]?.open){ try{connections[0].send({type:'progress',progress:prog,wpm:wpmNow,acc:accNow});}catch(_){ } } if(typed.length>=passageText.length)finishRace()});
 function updateTimer(){if(!started||!running||finished)return;let s=Math.floor((Date.now()-startAt)/1000);$("#timer").textContent=`${String(Math.floor(s/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`}
 function startBots(){clearInterval(botInt);let p=[0,0,0,0,0];for(let i=1;i<5;i++){const c=$("#car"+i);if(c)c.style.left="0%"}botInt=setInterval(()=>{if(!started||!running||finished)return;for(let i=1;i<5;i++){let wpm=botspeed[difficulty]*(.82+Math.random()*.36);p[i]+=(wpm*5/60000*400)/passageText.length;p[i]=Math.min(.995,p[i]);const c=$("#car"+i);if(c)c.style.left=(p[i]*78)+"%"}if(p.slice(1).some(x=>x>=.995))clearInterval(botInt)},400)}
-function finishRace(){Sound.finish();finished=true;started=false;running=false;clearInterval(timerInt);clearInterval(botInt);let elapsedMs=Math.max(1,Date.now()-(startAt||Date.now())),secs=Math.max(1,elapsedMs/1000),wpm=Math.round(correct/5/(secs/60)),acc=typed.length?Math.round(correct/typed.length*100):100;$("#typingInput").disabled=true;$("#resultTitle").textContent="Finish line crossed!";$("#resultText").textContent="Nice run. Every race makes your muscle memory a little sharper.";$("#finalWpm").textContent=wpm;$("#finalAccuracy").textContent=acc+"%";$("#finalTime").textContent=$("#timer").textContent;$("#results").classList.add("show");$("#results").scrollIntoView({behavior:"smooth",block:"center"});if(typeof submitRaceResult==="function"){try{submitRaceResult(getPlayerName(),wpm,acc,elapsedMs)}catch(e){}}if(roomRole==="guest"&&connections[0]?.open)connections[0].send({type:"done",name:getPlayerName(),wpm});if(roomRole==="host")broadcast({type:"done",name:getPlayerName(),wpm})}
+function finishRace(){
+  if(localFinishSent) return;
+  Sound.finish();
+  const now=Date.now();
+  const elapsedMs=Math.max(1,now-(startAt||now)),secs=Math.max(1,elapsedMs/1000),wpm=Math.round(correct/5/(secs/60)),acc=typed.length?Math.round(correct/typed.length*100):100;
+  finished=true;started=false;running=false;localFinishSent=true;
+  clearInterval(timerInt);clearInterval(botInt);
+  $("#typingInput").disabled=true;
+  const myName=getPlayerName();
+  const payload={name:myName,wpm,acc,elapsedMs};
+
+  if(mode==='solo'){
+    if(players[mySlot]) Object.assign(players[mySlot],{progress:1,wpm,acc,name:myName,done:true,elapsedMs,finishedAt:now});
+    setCarProgress(mySlot,1);
+    $("#finalWpm").textContent=wpm; $("#finalAccuracy").textContent=acc+"%"; $("#finalTime").textContent=$("#timer").textContent;
+    showResults(buildStandings(),true);
+    if(typeof submitRaceResult==="function"){try{submitRaceResult(myName,wpm,acc,elapsedMs)}catch(e){}}
+    $("#results").scrollIntoView({behavior:"smooth",block:"center"});
+    return;
+  }
+
+  if(roomRole==='host'){
+    // Host is authoritative: record its finish, compute standings, and broadcast to all guests.
+    handleFinishReport(0,payload);
+    $("#results").scrollIntoView({behavior:"smooth",block:"center"});
+  }else if(roomRole==='guest'&&connections[0]?.open){
+    if(players[mySlot]) Object.assign(players[mySlot],{progress:1,wpm,acc,name:myName,done:true,elapsedMs,finishedAt:now});
+    setCarProgress(mySlot,1);
+    try{connections[0].send(Object.assign({type:'finish'},payload));}catch(_){}
+    $("#finalWpm").textContent=wpm; $("#finalAccuracy").textContent=acc+"%"; $("#finalTime").textContent=formatRaceTime(elapsedMs);
+    $("#resultTitle").textContent="Finish line crossed!";
+    $("#resultText").textContent="Waiting for official standings...";
+    $("#results").classList.add("show");
+    $("#results").scrollIntoView({behavior:"smooth",block:"center"});
+  }
+  if(typeof submitRaceResult==="function"){try{submitRaceResult(myName,wpm,acc,elapsedMs)}catch(e){}}
+}
 $("#typingInput").disabled=true;renderTrack(5);setMode("solo");
 syncPlayerNameInput();
 syncSoundButton();
