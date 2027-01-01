@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@1,95,900;0,100,700;0,100,900&family=Figtree:wght@400;500;600;700;800;900&family=DM+Mono:wght@400;500&family=Kaushan+Script&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <div class="ambient a1"></div><div class="ambient a2"></div>
@@ -65,7 +65,7 @@
       </div>
     </div>
     <div class="setup-footer">
-      <div class="track-meta"><span class="meta-icon" aria-hidden="true">◈</span><span>SHORT CIRCUIT</span><span class="meta-sep">·</span><span>250 WORDS</span></div>
+      <div class="track-meta"><span class="meta-icon" aria-hidden="true">◈</span><span>SHORT CIRCUIT</span><span class="meta-sep">·</span><span>RANDOM PASSAGES</span></div>
       <button class="primary" id="startBtn">Start your engines <span aria-hidden="true">→</span></button>
     </div>
   </section>
@@ -114,11 +114,11 @@
       <div class="lanes" id="lanes"></div>
     </div>
     <div class="progress-legend" id="legend"></div>
-    <div class="typing-area">
-      <div class="typing-top"><span>TYPE THE PASSAGE TO ACCELERATE</span><span id="progressLabel">0 / 0</span></div>
-      <div class="passage" id="passage" aria-label="Typing passage"></div>
-      <textarea id="typingInput" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Click here and start typing..." aria-label="Type the displayed passage"></textarea>
-      <div class="typing-foot"><span>⚡ <b>Tip:</b> Accuracy beats frantic typing.</span><button class="text-btn" id="resetBtn">↻ Restart race</button></div>
+    <div class="typing-area" id="typingArea">
+      <div class="typing-top"><span>CLICK THE PASSAGE AND TYPE TO ACCELERATE</span><span id="progressLabel">0 / 0</span></div>
+      <div class="passage" id="passage" role="textbox" tabindex="0" aria-label="Typing passage — type directly here" spellcheck="false"></div>
+      <input id="typingInput" class="typing-capture" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Type the displayed passage" tabindex="-1">
+      <div class="typing-foot"><span>⚡ <b>Tip:</b> Type directly on the passage. Accuracy beats frantic typing.</span><button class="text-btn" id="resetBtn">↻ Restart race</button></div>
     </div>
   </section>
 
@@ -139,6 +139,6 @@
 </main>
 <div class="toast" id="toast"></div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

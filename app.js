@@ -42,7 +42,69 @@ const Sound=(()=>{
   };
 })();
 function syncSoundButton(){const b=$("#soundBtn");if(!b)return;b.style.color=Sound.enabled?"var(--violet)":"var(--muted)";b.style.opacity=Sound.enabled?"1":".55";b.title=Sound.enabled?"Sound on - click to mute":"Sound off - click to enable";b.setAttribute("aria-label",b.title)}
-const passageText="The fastest way to improve is to find a rhythm and trust your fingers. Keep your eyes on the road ahead, stay calm through every turn, and let accuracy lead the way. Small consistent efforts can turn an ordinary practice into a remarkable personal best.";
+const PASSAGES=[
+"Morning light spreads across the harbor while fishing boats drift slowly toward the open water. Gulls circle above the wooden piers, calling to one another in sharp, restless voices. A cyclist rolls past the market, weaving around crates of apples and fresh bread. By the time the clock strikes seven, the whole town has begun to move with a quiet, steady purpose.",
+"Good habits rarely arrive with a dramatic announcement. They grow from small decisions repeated on ordinary days, like sharpening a pencil before class or clearing your desk before sleep. Each choice is almost too tiny to notice, yet over months the accumulated effect becomes impossible to ignore. Consistency turns modest effort into a skill that feels effortless.",
+"A well-built map does more than show roads and rivers. It hints at where travelers might pause, which valleys shelter villages, and how weather shapes the routes people choose. Cartographers spend hours balancing detail against clarity, knowing that too many symbols can hide the story. The best maps invite curiosity while still pointing reliably toward a destination.",
+"When the orchestra tuned its instruments, the hall filled with a restless shimmer of sound. Violins rose first, followed by the warm brass and the soft pulse of the drums. The conductor lifted a baton, and every musician leaned forward at once. In that brief silence before the first note, the entire room seemed to breathe together in anticipation.",
+"Gardeners know that patience is a practical tool, not a virtue recited in books. Seeds need darkness, steady moisture, and time before any green shoot appears above the soil. Even then, weeds compete for light and unexpected frost can undo a week of care. Tending a garden teaches humility, because growth follows its own schedule rather than ours.",
+"The old library kept its safest treasures in a room behind the main shelves. Visitors discovered it by following a narrow staircase past biographies and atlases, until the air grew cool and faintly scented with cedar. There, librarians preserved letters, maps, and notebooks that recorded how ordinary people lived a century ago. History felt closer when held carefully in both hands.",
+"Traffic slowed to a crawl as rain began to tap against the windshield. Streetlights reflected in long orange ribbons across the wet pavement, and pedestrians hurried beneath awnings with umbrellas tilted into the wind. Somewhere ahead a bus braked, its warning lights flashing twice. The delay was irritating, yet the city looked oddly luminous through the gray afternoon.",
+"Learning a new language changes the way a person notices the world. Words for weather, food, and family carry rhythms that no literal translation can fully capture. A phrase learned in a busy kitchen becomes attached to the smell of soup and the sound of laughter. Slowly, unfamiliar grammar stops feeling like a puzzle and starts feeling like a second home.",
+"The workshop smelled of sawdust, machine oil, and hot coffee from a dented pot. Shelves held chisels, clamps, and jars of screws sorted by size, each labeled in careful handwriting. Apprentices learned to measure twice and cut once, watching the master craftsperson guide each blade with calm precision. By evening, a rough plank had become a chair worth keeping.",
+"Every long journey includes a moment when the route stops feeling exciting. The road stretches straight ahead, the radio plays songs you have heard before, and the passenger seat grows stiff. That is usually when travelers discover small details they missed at the start: a roadside flower, a hand-painted sign, or the changing color of the hills.",
+"Scientists often spend more time checking an idea than celebrating it. A single unexpected measurement can send a team back to the beginning, revising assumptions and rebuilding equipment from scratch. Careful records matter because memory is unreliable, especially when results are surprising. Progress in a laboratory is less like a sprint and more like patient detective work.",
+"On Saturday mornings the square filled with stalls selling everything from honey to handwritten postcards. Neighbors greeted one another over baskets of vegetables, while a street musician played a bright melody near the fountain. Children raced between the stalls with paper bags rustling in their hands. By noon, the cobblestones were scattered with leaves and the last loaves were gone.",
+"A quiet room can feel surprisingly loud when you finally sit down to think. The ticking clock, the hum of a refrigerator, and footsteps in the hallway all step forward once louder distractions fade. Instead of fighting the silence, some people use it to sort through decisions that seemed tangled all week. Clarity often arrives when nothing else demands attention.",
+"The lighthouse stood on a narrow headland where waves broke white against the rocks. Keepers checked the lamp each dusk, polishing glass and trimming the wick before fog rolled in from the sea. Ships far beyond the harbor relied on that steady beam to steer clear of the shoals. Through long nights of wind and spray, the light never missed its turn.",
+"Cooking for friends is a generous kind of arithmetic. One extra onion, a pinch more salt, and a few minutes of simmering can turn simple ingredients into a meal people remember. The cook rarely sits still, moving between stove and table while conversation rises behind them. What matters most is not the recipe's elegance but the welcome served alongside it.",
+"City buses follow the same streets every day, yet each ride carries a different cast of passengers. A nurse leaves shift work with tired eyes, a student rehearses a speech under their breath, and an elderly man counts the stops to the park. For a few minutes their separate routes overlap inside one rattling vehicle before the doors open and they scatter again.",
+"Music practice is full of small interruptions that build character. A missed note, a stiff wrist, or a measure that refuses to sound smooth can occupy an entire afternoon. Musicians learn to slow down rather than push harder, isolating the difficult passage until it becomes familiar. Eventually the trouble spot disappears, and the whole piece feels lighter in the hands.",
+"Winter arrived early that year, dusting the rooftops before the last leaves had fallen. Shopkeepers dragged wooden boards across their windows, and the bakery sold twice as many warm rolls as usual. At the edge of town, children tested the thin ice on a drainage ditch and hurried home when it cracked. Evening came quickly, blue and sharp, with smoke rising straight into the still air.",
+"A good question is often more useful than a quick answer. It opens a path toward details that a confident reply would have overlooked, inviting someone to explain what they actually saw or assumed. In meetings, classrooms, and workshops, curious questions slow the conversation just enough for better ideas to surface. Listening well begins with the courage to ask.",
+"Trains leave their stations on a strict timetable, but the people waiting on the platform live by softer clocks. Some arrive an hour early with a book, while others sprint through the gates as the whistle sounds. Beyond the glass, fields and towns slide past in uneven fragments. For a short while, every passenger shares the same forward motion without sharing the same destination.",
+"Bees move through a meadow with purposeful restlessness, visiting one bright blossom after another. Gardeners who plant a variety of flowers understand that a single crop cannot feed a colony for the whole season. Where wild corners and herbs are allowed to grow, the hum of insects becomes a reliable sign of a healthy yard. Small patches of neglect can nurture surprising life.",
+"The museum gallery was arranged to tell a story without a single wall of text. Early tools led to woven cloth, then to ceramics, and finally to intricate machines powered by water and steam. Visitors moved slowly from case to case, pointing out familiar shapes in unfamiliar objects. Seeing everyday things from another century made invention feel less distant than expected.",
+"Rainwater collected in the barrels beside the cabin, ready for the vegetable beds during dry weeks. Inside, a kettle sang on the stove while a notebook lay open beside a half-finished letter. Outside, the path to the woods was muddy but passable, lined with ferns that closed around the boots of anyone walking there. Simple routines made the remote house feel secure.",
+"Public speaking rarely comes naturally, even to people who seem effortless on stage. The pulse quickens, the throat tightens, and a rehearsed opening can vanish in a single heartbeat. Experienced speakers prepare by practicing aloud, pacing deliberately, and focusing on one friendly face at a time. Nerves never disappear completely, but they can be turned into useful energy.",
+"The bridge spanned a narrow gorge where the river ran fast and cold. Iron ribs arched overhead, carrying foot traffic above the roar of white water below. People crossed for different reasons: to reach the market, to visit family, or simply to stand at the middle and watch the current twist around the stones. It connected two hillsides as naturally as a handshake.",
+"An afternoon storm changed the color of the lake in minutes. Calm blue water turned slate gray, then nearly black as wind drove ripples toward the shore. Sailors hauled their boats high onto the gravel and tied every line twice. When the clouds finally broke, the air smelled washed clean, and a pale streak of sunlight touched the far bank.",
+"Bookshops survive by knowing their neighbors. The owner who remembers a customer's favorite mystery novel can recommend something better than any algorithm, adding a story about why it worked. Shelves lean slightly under the weight of well-loved volumes, and handwritten notes peek from between pages. Even an unplanned visit can send someone home with an unexpected new companion.",
+"Repairing an old object asks for a different kind of attention than buying a new one. A cracked handle, a loose hinge, or a frayed cord each has a history that tells you how the thing was used. The fix may take an hour and leave a visible seam, yet the object returns to service with a stronger bond to its owner. Care leaves its own quiet mark.",
+"At the edge of the desert, the sky seemed larger than anywhere else. Mesas rose in flat, rust-colored layers, and the few roads were straight enough to see their distant vanishing point. Midday heat pressed down until dusk finally loosened its grip. Then the ground cooled quickly, stars appeared in sharp clusters, and the silence felt wide enough to hold every thought.",
+"Teams work best when they make it safe to admit what they do not know. A mistaken assumption raised early costs minutes, while the same mistake discovered late can cost weeks. Clear notes, shared calendars, and short check-ins give everyone a chance to adjust before small problems grow. Trust is built through ordinary honesty rather than dramatic gestures.",
+"The harbor market opened before sunrise with lamps strung above the stalls. Fishermen unloaded crates while buyers checked the catch with practiced eyes, asking about the tide and the weather. By midmorning the crowd had grown loud and cheerful, weaving between baskets of herbs and stacked nets. A cup of hot tea tasted better there than in any quiet cafe.",
+"Every craft has a moment when the basic motions finally stop requiring constant thought. The potter's hands center the clay without measuring, the painter mixes a shade by instinct, and the typist finds a steady rhythm across the keys. That freedom is earned through repetition, not talent alone. Once the mechanics become automatic, attention is free for finer choices."
+];
+let passageText=PASSAGES[0],lastPassageIndex=-1,currentPassageIndex=0;
+const recentPassages=[];
+function pickPassageIndex(){
+  if(PASSAGES.length<=1) return 0;
+  const avoid=new Set(recentPassages);
+  avoid.add(lastPassageIndex);
+  let pool=[];
+  for(let i=0;i<PASSAGES.length;i++) if(!avoid.has(i)) pool.push(i);
+  if(!pool.length) for(let i=0;i<PASSAGES.length;i++) if(i!==lastPassageIndex) pool.push(i);
+  const idx=pool[Math.floor(Math.random()*pool.length)];
+  recentPassages.push(idx);
+  while(recentPassages.length>Math.min(10,PASSAGES.length-1)) recentPassages.shift();
+  return idx;
+}
+function selectNewPassage(index){
+  currentPassageIndex=(typeof index==='number'&&index>=0&&index<PASSAGES.length)?index:pickPassageIndex();
+  lastPassageIndex=currentPassageIndex;
+  passageText=PASSAGES[currentPassageIndex];
+  return currentPassageIndex;
+}
+function setPassageFromHost(text,index){
+  if(typeof text==='string'&&text.length){
+    passageText=text;
+    currentPassageIndex=(typeof index==='number'&&index>=0&&index<PASSAGES.length)?index:-1;
+    if(currentPassageIndex>=0) lastPassageIndex=currentPassageIndex;
+    return true;
+  }
+  return false;
+}
 const colors=["#b9f36b","#54d8d0","#ffb36b","#a98cff","#ff7e9d"];
 const NAME_KEY="velocity-player-name";
 function getPlayerName(){const inp=$("#playerNameInput");const v=((inp&&inp.value)||localStorage.getItem(NAME_KEY)||"").trim().replace(/\s+/g," ").slice(0,18);if(v){try{localStorage.setItem(NAME_KEY,v)}catch(e){}}return v||"Racer";}
@@ -56,6 +118,7 @@ let mySlot=0; // host=0, guest assigned by host
 let myReady=false, hostOffline=false, guestOfflineTimer=null, guestReconnectTimer=null, closingRoom=false, startSent=false, guestConnectFn=null;
 const HOST_OFFLINE_GRACE_MS=45000;
 let raceStandings=null, localFinishSent=false, raceStartWall=0;
+let raceTransitionTimer=null;
 const botspeed={easy:27,medium:43,hard:61};
 function toast(m){let t=$("#toast");t.textContent=m;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2600)}
 const API_BASE=(location.hostname==="localhost"||location.hostname==="127.0.0.1")?"http://localhost:3000":"https://YOUR-RENDER-SERVICE.onrender.com";
@@ -92,7 +155,7 @@ function renderLobby(){
   const lobby=$("#lobby"); if(!lobby) return;
   const startBtn=$("#startBtn"); if(startBtn) startBtn.disabled=lobbyVisible();
   if(!lobbyVisible()){
-    lobby.classList.remove("show");
+    if(!lobby.classList.contains("screen-out")) lobby.classList.remove("show");
     const codeEl=$("#lobbyRoomCode"); if(codeEl) codeEl.textContent="-----";
     const countEl=$("#lobbyCount"); if(countEl) countEl.textContent="0";
     const countLabel=$("#lobbyCountLabel"); if(countLabel) countLabel.textContent="PLAYER CONNECTED";
@@ -346,13 +409,27 @@ function handleGuestHostOffline(){
   },3000);
   guestOfflineTimer=setTimeout(()=>{returnGuestToHome("Host disconnected. Returning to lobby...")},HOST_OFFLINE_GRACE_MS);
 }
+function resetToHome(){
+  clearInterval(botInt);botInt=null;
+  clearInterval(timerInt);timerInt=null;
+  exitRaceScreen();
+  started=false;running=false;finished=false;localFinishSent=false;raceStandings=null;
+  const race=$("#race"),setup=$("#setup"),lobby=$("#lobby"),results=$("#results");
+  if(race)race.classList.remove("show");
+  if(results)results.classList.remove("show");
+  if(setup)setup.classList.remove("hide-screen");
+  if(lobby)lobby.classList.remove("show");
+  const pod=$("#podium");if(pod)pod.innerHTML="";
+  const input=$("#typingInput");if(input){input.value="";input.disabled=false}
+  setMode("solo");renderLobby();
+}
 function returnGuestToHome(message){
   if(roomRole!=="guest") return;
   const msg=message||"Returned to lobby.";
   cleanupPeer();
   const inp=$("#roomInput");if(inp)inp.value="";
   setRoomNote(msg);setConnLabel("Friend room");toast(msg);
-  setMode("solo");renderLobby();
+  resetToHome();
 }
 function leaveRoomAsGuest(){
   if(roomRole!=="guest") return;
@@ -371,7 +448,7 @@ function closeRoomFromHost(reason,hostMsg){
     cleanupPeer();
     const inp=$("#roomInput");if(inp)inp.value="";
     setConnLabel("Friend room");setRoomNote(note);toast(note);
-    setMode("solo");renderLobby();
+    resetToHome();
   },150);
 }
 function cleanupPeer(){
@@ -383,10 +460,11 @@ function cleanupPeer(){
 }
 function roomState(){
   const list=Object.keys(players).map(Number).sort((a,b)=>a-b).map(i=>({slot:i,name:players[i].name||('Racer '+(i+1)),progress:+(players[i].progress||0),wpm:+(players[i].wpm||0),acc:+(players[i].acc||100),done:!!players[i].done,finishedAt:players[i].finishedAt||null,elapsedMs:players[i].elapsedMs||null,disconnected:!!players[i].disconnected,ready:i===0?true:!!players[i].ready}));
-  return {room:roomCode,players:list,hostSlot:0,started:!!started,finished:!!finished};
+  return {room:roomCode,players:list,hostSlot:0,started:!!started,finished:!!finished,passage:passageText};
 }
 function applyRoomState(state){
   if(!state||!Array.isArray(state.players)) return;
+  if(!started&&typeof state.passage==='string'&&state.passage) setPassageFromHost(state.passage,state.passageIndex);
   const next={};
   state.players.forEach(p=>{ if(p&&typeof p.slot==='number') next[p.slot]={name:p.name||('Racer '+(p.slot+1)),progress:+(p.progress||0),wpm:+(p.wpm||0),acc:+(p.acc||100),done:!!p.done,finishedAt:p.finishedAt||null,elapsedMs:p.elapsedMs||null,disconnected:!!p.disconnected,ready:p.slot===0?true:!!p.ready}; });
   players=next;
@@ -415,8 +493,14 @@ function renderPodium(standings, final){
   const title=$("#resultTitle"); if(title) title.textContent = final? ((rows.find(r=>r.isYou&&r.place===1))?'You won! 🏆':'Race results') : 'Race standings';
   const text=$("#resultText"); if(text) text.textContent = final? 'Final standings for this race.' : 'Live standings — waiting for other racers to finish...';
 }
+function exitRaceScreen(){
+  if(raceTransitionTimer){clearTimeout(raceTransitionTimer);raceTransitionTimer=null}
+  document.body.classList.remove("in-race");
+  [$("#setup"),$("#lobby")].forEach(el=>el&&el.classList.remove("screen-out"));
+}
 function showResults(standings, final){
   raceStandings=standings;
+  if(final) exitRaceScreen();
   renderPodium(standings, !!final);
   const me=(Array.isArray(standings)?standings:[]).find(r=>r.slot===mySlot);
   if(me){ $("#finalWpm").textContent=me.wpm||0; $("#finalAccuracy").textContent=(me.acc||0)+"%"; if(me.done){ const ms=me.elapsedMs!=null?+me.elapsedMs:(me.finishedAt!=null&&raceStartWall?me.finishedAt-raceStartWall:null); if(ms!=null) $("#finalTime").textContent=formatRaceTime(Math.max(0,ms)); } }
@@ -541,10 +625,45 @@ function guestMessage(d){
   }
 }
 function broadcast(d){connections.forEach(c=>{if(c&&c.open){try{c.send(d)}catch(_){}}})}
-function beginRace(fromHost=false,seedOrPayload){if(started&&!finished)return;if(mode==="friends"&&roomRole!=="host"&&!fromHost){toast("Ask the host to start the race");return}Sound.start();raceId++;started=true;running=false;finished=false;resultSubmitted=false;localFinishSent=false;raceStandings=null;typed="";correct=0;hostStarted=true;startAt=0;raceStartWall=Date.now();$("#typingInput").value="";$("#typingInput").disabled=false;$("#typingInput").focus();$("#results").classList.remove("show");const pod=$("#podium");if(pod)pod.innerHTML="";$("#race").classList.add("show");$("#raceTitle").textContent=mode==="solo"?"Solo sprint":"Friends · live race";$("#passage").innerHTML="";drawPassage();$("#progressLabel").textContent=`Line 1 / ${lines.length}  ·  0 / ${passageText.length}`;$("#wpm").textContent="0";$("#accuracy").textContent="100%";$("#timer").textContent="00:00";
+function raceTransition(){
+  const race=$("#race"),setup=$("#setup"),lobby=$("#lobby");
+  if(!race) return;
+  clearTimeout(raceTransitionTimer);
+  const alreadyInRace=document.body.classList.contains("in-race");
+  if(!alreadyInRace){
+    document.body.classList.remove("in-race");
+    const prev=(lobby&&lobby.classList.contains("show"))?lobby:setup;
+    if(prev){prev.classList.remove("screen-out");void prev.offsetWidth;prev.classList.add("screen-out");}
+    if(prev===lobby&&lobby) lobby.classList.add("show");
+  }
+  race.classList.remove("show");
+  race.scrollIntoView({behavior:"auto",block:"start"});
+  void race.offsetWidth;
+  race.classList.add("show");
+  const reduced=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  raceTransitionTimer=setTimeout(()=>{
+    document.body.classList.add("in-race");
+    [setup,lobby].forEach(el=>el&&el.classList.remove("screen-out","show","hide-screen"));
+    raceTransitionTimer=null;
+  },(alreadyInRace||reduced)?0:300);
+}
+function beginRace(fromHost=false,seedOrPayload){
+  if(started&&!finished)return;
+  if(mode==="friends"&&roomRole!=="host"&&!fromHost){toast("Ask the host to start the race");return}
+  const payload=(seedOrPayload && typeof seedOrPayload==='object')?seedOrPayload:{seed:seedOrPayload};
+  // Only solo and the multiplayer host choose passages; guests always use the host's exact text.
+  if(mode==="solo"||roomRole==="host") selectNewPassage();
+  else if(fromHost) setPassageFromHost(payload.passage,payload.passageIndex);
+  Sound.start();raceId++;started=true;running=false;finished=false;resultSubmitted=false;localFinishSent=false;raceStandings=null;typed="";correct=0;hostStarted=true;startAt=0;raceStartWall=Date.now();
+  const inp=$("#typingInput");if(inp){inp.value="";inp.disabled=false;}
+  $("#results").classList.remove("show");const pod=$("#podium");if(pod)pod.innerHTML="";
+  $("#raceTitle").textContent=mode==="solo"?"Solo sprint":"Friends · live race";
+  drawPassage();
+  $("#progressLabel").textContent=`Line 1 / ${lines.length}  ·  0 / ${passageText.length}`;
+  $("#wpm").textContent="0";$("#accuracy").textContent="100%";$("#timer").textContent="00:00";
   if(mode==="solo"){
     mySlot=0;
-    players={0:{name:getPlayerName(),progress:0,wpm:0,acc:100,done:false},1:{name:"Roshi",progress:0,wpm:0,acc:100,done:false},2:{name:"Nova",progress:0,wpm:0,acc:100,done:false},3:{name:"Pixel",progress:0,wpm:0,acc:100,done:false},4:{name:"Blitz",progress:0,wpm:0,acc:100,done:false}};
+    players={0:{name:getPlayerName(),progress:0,wpm:0,acc:100,done:false,finishedAt:null,elapsedMs:null},1:{name:"Roshi",progress:0,wpm:0,acc:100,done:false,finishedAt:null,elapsedMs:null},2:{name:"Nova",progress:0,wpm:0,acc:100,done:false,finishedAt:null,elapsedMs:null},3:{name:"Pixel",progress:0,wpm:0,acc:100,done:false,finishedAt:null,elapsedMs:null},4:{name:"Blitz",progress:0,wpm:0,acc:100,done:false,finishedAt:null,elapsedMs:null}};
     renderTrack(5);startBots();
   }else{
     if(roomRole==="host"){
@@ -554,18 +673,17 @@ function beginRace(fromHost=false,seedOrPayload){if(started&&!finished)return;if
       Object.keys(players).forEach(k=>{ const n=Number(k); if(n!==0){ players[n].progress=0; players[n].wpm=0; players[n].acc=100; players[n].done=false; players[n].finishedAt=null; players[n].elapsedMs=null; players[n].disconnected=false; }});
       renderTrack(Math.max(2,Object.keys(players).length));
       startSent=true;
-      connections.forEach(c=>{ if(c&&c.open&&c._slot!=null){ try{c.send({type:'start', seed:Math.random(), you:c._slot, state:roomState()});}catch(_){}} });
+      connections.forEach(c=>{ if(c&&c.open&&c._slot!=null){ try{c.send({type:'start', seed:Math.random(), you:c._slot, passage:passageText, passageIndex:currentPassageIndex, state:roomState()});}catch(_){}} });
     }else if(!fromHost){
       toast("Ask the host to start the race");return;
     } else {
-      const payload=(seedOrPayload && typeof seedOrPayload==='object')?seedOrPayload:{seed:seedOrPayload};
       if(typeof payload.you==='number') mySlot=payload.you;
       if(payload.state) applyRoomState(payload.state);
       Object.keys(players).forEach(k=>{ const n=Number(k); players[n].progress=0; players[n].wpm=0; players[n].acc=100; players[n].done=false; players[n].finishedAt=null; players[n].elapsedMs=null; players[n].disconnected=false; });
       renderTrack(Math.max(2,Object.keys(players).length));
     }
   }
-  clearInterval(timerInt);timerInt=null;renderLobby();$("#race").scrollIntoView({behavior:"smooth",block:"start"});
+  clearInterval(timerInt);timerInt=null;renderLobby();raceTransition();focusTyping();
 }
 $("#startBtn").onclick=()=>{if(mode==="friends"){if(roomRole!=="host"){toast("Create a room or join a host room first");return}if(lobbyVisible()){toast("Use the lobby Start race button");return}}beginRace();};
 $("#lobbyStartBtn").onclick=()=>{
@@ -629,9 +747,108 @@ function paintLine(){
   }
 }
 function paint(){ paintLine(); }
-$("#typingInput").addEventListener("input",e=>{if(!started||finished)return;let prev=typed;if(!running){running=true;startAt=Date.now();clearInterval(timerInt);timerInt=setInterval(updateTimer,250);updateTimer()}typed=e.target.value.slice(0,passageText.length);correct=[...typed].filter((c,i)=>c===passageText[i]).length;if(typed.length>prev.length)Sound.key(typed[typed.length-1]===passageText[typed.length-1]);else if(typed.length<prev.length)Sound.backspace();paint();let prog=correct/passageText.length;$("#progressLabel").textContent=`Line ${Math.min(currentLineIndex()+1,lines.length)} / ${lines.length}  ·  ${typed.length} / ${passageText.length}`;const wpmNow=Math.round(correct/5/Math.max((Date.now()-startAt)/60000,.01)); const accNow=(typed.length?Math.round(correct/typed.length*100):100); $("#wpm").textContent=wpmNow;$("#accuracy").textContent=accNow+"%"; const slot=(mode==='friends'&&roomRole)?mySlot:0; setCarProgress(slot,prog); if(players[slot]){players[slot].progress=prog; players[slot].wpm=wpmNow; players[slot].acc=accNow;} if(mode==='friends'&&roomRole==='host'){ broadcast({type:'progress',slot:0,progress:prog,wpm:wpmNow,acc:accNow}); } if(mode==='friends'&&roomRole==='guest'&&connections[0]?.open){ try{connections[0].send({type:'progress',progress:prog,wpm:wpmNow,acc:accNow});}catch(_){ } } if(typed.length>=passageText.length)finishRace()});
+function focusTyping(){
+  const inp=$("#typingInput");
+  if(inp&&!inp.disabled){try{inp.focus({preventScroll:true})}catch(_){try{inp.focus()}catch(__){}}}
+}
+function handleTypingChange(next){
+  if(!started||finished)return;
+  const prev=typed;
+  typed=String(next==null?typed:next).slice(0,passageText.length);
+  const inp=$("#typingInput");if(inp&&inp.value!==typed)inp.value=typed;
+  if(!running){running=true;startAt=Date.now();clearInterval(timerInt);timerInt=setInterval(updateTimer,250);updateTimer()}
+  correct=0;for(let i=0;i<typed.length;i++)if(typed[i]===passageText[i])correct++;
+  if(typed.length>prev.length)Sound.key(typed[typed.length-1]===passageText[typed.length-1]);
+  else if(typed.length<prev.length)Sound.backspace();
+  paint();
+  const prog=correct/passageText.length;
+  $("#progressLabel").textContent=`Line ${Math.min(currentLineIndex()+1,lines.length)} / ${lines.length}  ·  ${typed.length} / ${passageText.length}`;
+  const wpmNow=Math.round(correct/5/Math.max((Date.now()-startAt)/60000,.01));
+  const accNow=(typed.length?Math.round(correct/typed.length*100):100);
+  $("#wpm").textContent=wpmNow;$("#accuracy").textContent=accNow+"%";
+  const slot=(mode==='friends'&&roomRole)?mySlot:0;
+  setCarProgress(slot,prog);
+  if(players[slot]){players[slot].progress=prog;players[slot].wpm=wpmNow;players[slot].acc=accNow;}
+  if(mode==='friends'&&roomRole==='host'){broadcast({type:'progress',slot:0,progress:prog,wpm:wpmNow,acc:accNow});}
+  if(mode==='friends'&&roomRole==='guest'&&connections[0]?.open){try{connections[0].send({type:'progress',progress:prog,wpm:wpmNow,acc:accNow});}catch(_){}}
+  if(typed.length>=passageText.length)finishRace();
+}
+const typingInput=$("#typingInput");
+typingInput.addEventListener("keydown",e=>{
+  if(!started||finished||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.key==="Backspace"){e.preventDefault();handleTypingChange(typed.slice(0,-1));}
+  else if(e.key.length===1&&typed.length<passageText.length){e.preventDefault();handleTypingChange(typed+e.key);}
+});
+typingInput.addEventListener("input",e=>{
+  if(!started||finished)return;
+  const val=e.target.value;
+  if(val.length>typed.length)handleTypingChange(typed+val.slice(typed.length));
+  else if(val.length<typed.length)handleTypingChange(val);
+  else e.target.value=typed;
+});
+document.addEventListener("keydown",e=>{
+  if(!started||finished||e.target===typingInput||e.ctrlKey||e.metaKey||e.altKey)return;
+  const t=e.target;
+  if(t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.isContentEditable))return;
+  if(e.key==="Backspace"){e.preventDefault();focusTyping();handleTypingChange(typed.slice(0,-1));}
+  else if(e.key.length===1&&typed.length<passageText.length){e.preventDefault();focusTyping();handleTypingChange(typed+e.key);}
+});
+function focusPassage(e){
+  if(e&&e.target&&e.target.closest&&e.target.closest("button"))return;
+  focusTyping();
+}
+$("#passage").addEventListener("click",focusPassage);
+$("#typingArea").addEventListener("click",focusPassage);
 function updateTimer(){if(!started||!running||finished)return;let s=Math.floor((Date.now()-startAt)/1000);$("#timer").textContent=`${String(Math.floor(s/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`}
-function startBots(){clearInterval(botInt);let p=[0,0,0,0,0];for(let i=1;i<5;i++){const c=$("#car"+i);if(c)c.style.left="0%"}botInt=setInterval(()=>{if(!started||!running||finished)return;for(let i=1;i<5;i++){let wpm=botspeed[difficulty]*(.82+Math.random()*.36);p[i]+=(wpm*5/60000*400)/passageText.length;p[i]=Math.min(.995,p[i]);const c=$("#car"+i);if(c)c.style.left=(p[i]*78)+"%"}if(p.slice(1).some(x=>x>=.995))clearInterval(botInt)},400)}
+function buildSoloStandings(){
+  const ids=Object.keys(players).map(Number).sort((a,b)=>a-b);
+  const rows=ids.map(id=>{const p=players[id]||{};return {slot:id,name:p.name||names[id]||('Racer '+(id+1)),wpm:+(p.wpm||0),acc:+(p.acc||100),done:!!p.done,finishedAt:p.finishedAt||null,elapsedMs:p.elapsedMs==null?null:+p.elapsedMs,disconnected:false,progress:+(p.progress||0)}});
+  // Solo ranking is driven by actual completion times, independent of multiplayer standings.
+  const finished=rows.filter(r=>r.done&&r.elapsedMs!=null).sort((a,b)=>a.elapsedMs-b.elapsedMs||b.wpm-a.wpm||b.acc-a.acc||a.slot-b.slot);
+  const dnf=rows.filter(r=>!(r.done&&r.elapsedMs!=null)).sort((a,b)=>b.progress-a.progress||b.wpm-a.wpm||a.slot-b.slot);
+  return finished.concat(dnf).map((r,i)=>Object.assign({},r,{place:i+1}));
+}
+function showSoloResults(elapsedMs,wpm,acc){
+  const standings=buildSoloStandings();
+  raceStandings=standings;
+  exitRaceScreen();
+  renderPodium(standings,true);
+  $("#finalWpm").textContent=wpm;
+  $("#finalAccuracy").textContent=acc+"%";
+  $("#finalTime").textContent=formatRaceTime(elapsedMs);
+  $("#results").classList.add("show");
+  $("#results").scrollIntoView({behavior:"smooth",block:"center"});
+}
+function startBots(){
+  clearInterval(botInt);
+  const p=[0,0,0,0,0],botWpm=[0,0,0,0,0];
+  for(let i=1;i<5;i++){
+    if(players[i])Object.assign(players[i],{progress:0,wpm:0,acc:100,done:false,finishedAt:null,elapsedMs:null});
+    const c=$("#car"+i);if(c)c.style.left="0%";
+  }
+  let firstBotNotified=false;
+  botInt=setInterval(()=>{
+    if(!started||!running||finished)return;
+    for(let i=1;i<5;i++){
+      if(players[i]&&players[i].done)continue;
+      const wpm=botspeed[difficulty]*(.82+Math.random()*.36);
+      botWpm[i]=Math.round(wpm);
+      p[i]+=(wpm*5/60000*400)/passageText.length;
+      if(p[i]>=1){
+        p[i]=1;
+        const elapsedMs=Math.max(1,Date.now()-(startAt||Date.now()));
+        const acc=96+((i*3)%4);
+        if(players[i])Object.assign(players[i],{progress:1,done:true,elapsedMs,finishedAt:(startAt||Date.now())+elapsedMs,wpm:botWpm[i],acc});
+        setCarProgress(i,1);
+        if(!firstBotNotified){firstBotNotified=true;toast(((players[i]&&players[i].name)||names[i])+" crossed the line first!");}
+        continue;
+      }
+      setCarProgress(i,p[i]);
+      if(players[i])players[i].progress=p[i];
+    }
+    if(p.slice(1).every(x=>x>=1))clearInterval(botInt);
+  },400);
+}
 function finishRace(){
   if(localFinishSent) return;
   Sound.finish();
@@ -644,12 +861,10 @@ function finishRace(){
   const payload={name:myName,wpm,acc,elapsedMs};
 
   if(mode==='solo'){
-    if(players[mySlot]) Object.assign(players[mySlot],{progress:1,wpm,acc,name:myName,done:true,elapsedMs,finishedAt:now});
+    if(players[mySlot]) Object.assign(players[mySlot],{progress:1,wpm,acc,name:myName,done:true,elapsedMs,finishedAt:(startAt||now)+elapsedMs});
     setCarProgress(mySlot,1);
-    $("#finalWpm").textContent=wpm; $("#finalAccuracy").textContent=acc+"%"; $("#finalTime").textContent=$("#timer").textContent;
-    showResults(buildStandings(),true);
+    showSoloResults(elapsedMs,wpm,acc);
     if(typeof submitRaceResult==="function"){try{submitRaceResult(myName,wpm,acc,elapsedMs)}catch(e){}}
-    $("#results").scrollIntoView({behavior:"smooth",block:"center"});
     return;
   }
 
