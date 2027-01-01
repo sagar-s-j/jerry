@@ -53,6 +53,8 @@ let resultSubmitted=false;
 let roomJoinable=false,hostReconnectTimer=null,hostReconnectTries=0,hostReconnecting=false,joinRetryTimer=null,joinRetryCount=0,joinCancelled=false,activeJoinConn=null;
 const HOST_RECONNECT_MAX=5,JOIN_RETRY_MAX=5;
 let mySlot=0; // host=0, guest assigned by host
+let myReady=false, hostOffline=false, guestOfflineTimer=null, guestReconnectTimer=null, closingRoom=false, startSent=false, guestConnectFn=null;
+const HOST_OFFLINE_GRACE_MS=45000;
 let raceStandings=null, localFinishSent=false, raceStartWall=0;
 const botspeed={easy:27,medium:43,hard:61};
 function toast(m){let t=$("#toast");t.textContent=m;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2600)}
@@ -83,13 +85,62 @@ function renderTrack(count=5){
     if(leg){let li=document.createElement("div");li.className="legend-item"+(isYou?" you":"");li.innerHTML='<i class="legend-dot" style="background:'+colors[i%colors.length]+'"></i><span>'+label+'</span>'+(isYou?'<span class="legend-you">YOU</span>':'');leg.append(li)}
   }
 }
-function setMode(m){mode=m;$$(".mode").forEach(b=>b.classList.toggle("active",b.dataset.mode===m));$("#roomControls").style.opacity=m==="friends"?"1":".42";$("#roomControls").style.pointerEvents=m==="friends"?"auto":"none";$("#connectionLabel").textContent=m==="solo"?"Practice mode":roomRole?`${roomRole} · ${roomCode}`:"Friend room";}
+function connectedSlots(){return Object.keys(players).map(Number).filter(s=>players[s]&&!players[s].disconnected).sort((a,b)=>a-b)}
+function allGuestsReady(){const guests=connectedSlots().filter(s=>s!==0);return guests.length?guests.every(s=>!!players[s].ready):true}
+function lobbyVisible(){return mode==="friends"&&!!roomRole&&mySlot>=0&&!started&&!finished}
+function renderLobby(){
+  const lobby=$("#lobby"); if(!lobby) return;
+  const startBtn=$("#startBtn"); if(startBtn) startBtn.disabled=lobbyVisible();
+  if(!lobbyVisible()){
+    lobby.classList.remove("show");
+    const codeEl=$("#lobbyRoomCode"); if(codeEl) codeEl.textContent="-----";
+    const countEl=$("#lobbyCount"); if(countEl) countEl.textContent="0";
+    const countLabel=$("#lobbyCountLabel"); if(countLabel) countLabel.textContent="PLAYER CONNECTED";
+    const listEl=$("#lobbyPlayers"); if(listEl) listEl.innerHTML="";
+    const readyBtn=$("#readyBtn"); if(readyBtn){readyBtn.classList.remove("is-ready");readyBtn.textContent="Not ready"}
+    const startLobbyBtn=$("#lobbyStartBtn"); if(startLobbyBtn) startLobbyBtn.disabled=true;
+    return;
+  }
+  lobby.classList.add("show");
+  const slots=connectedSlots();
+  const codeEl=$("#lobbyRoomCode"); if(codeEl) codeEl.textContent=roomCode||"-----";
+  const countEl=$("#lobbyCount"); if(countEl) countEl.textContent=slots.length;
+  const countLabel=$("#lobbyCountLabel"); if(countLabel) countLabel.textContent=slots.length===1?"PLAYER CONNECTED":"PLAYERS CONNECTED";
+  const listEl=$("#lobbyPlayers");
+  if(listEl){
+    listEl.innerHTML=slots.map(slot=>{
+      const p=players[slot]||{};
+      const isHost=slot===0, isYou=slot===mySlot;
+      const ready=isHost?true:!!p.ready;
+      const label=escapeHtml(p.name||names[slot]||('Racer '+(slot+1)));
+      const color=colors[slot%colors.length];
+      return '<div class="lobby-player'+(isYou?' you':'')+(ready?' is-ready':'')+'" data-slot="'+slot+'">'+
+        '<span class="lobby-dot" style="background:'+color+';color:'+color+'"></span>'+
+        '<div class="lobby-player-info"><strong title="'+label+'">'+label+'</strong>'+(isHost?'<span class="host-tag">HOST</span>':'')+(isYou?' <span class="you-tag">YOU</span>':'')+'</div>'+
+        '<div class="lobby-player-status"><span class="lobby-conn"><i></i>CONNECTED</span>'+
+        '<span class="lobby-ready '+(ready?'ready':'not-ready')+'">'+(ready?'READY':'NOT READY')+'</span></div></div>';
+    }).join("");
+  }
+  const readyBtn=$("#readyBtn"), startLobbyBtn=$("#lobbyStartBtn"), leaveBtn=$("#leaveRoomBtn");
+  const isHost=roomRole==="host";
+  if(readyBtn){readyBtn.style.display=isHost?"none":"";readyBtn.textContent=myReady?"READY ✓":"Not ready";readyBtn.classList.toggle("is-ready",!!myReady);readyBtn.disabled=hostOffline||mySlot<0}
+  if(startLobbyBtn){startLobbyBtn.style.display=isHost?"":"none";startLobbyBtn.disabled=!(isHost&&roomJoinable&&!hostOffline&&!startSent&&allGuestsReady())}
+  if(leaveBtn) leaveBtn.textContent=isHost?"Close room":"Leave room";
+  const statusEl=$("#lobbyStatus");
+  if(statusEl){
+    if(hostOffline) statusEl.textContent="Host disconnected. Returning to lobby...";
+    else if(isHost) statusEl.textContent=allGuestsReady()?"Everyone is ready — start the race!":"Waiting for all players to get ready";
+    else if(myReady) statusEl.textContent="You're ready! Waiting for the host to start the race.";
+    else statusEl.textContent="Tap Ready to tell the host you're in.";
+  }
+}
+function setMode(m){mode=m;$$(".mode").forEach(b=>b.classList.toggle("active",b.dataset.mode===m));$("#roomControls").style.opacity=m==="friends"?"1":".42";$("#roomControls").style.pointerEvents=m==="friends"?"auto":"none";$("#connectionLabel").textContent=m==="solo"?"Practice mode":roomRole?`${roomRole} · ${roomCode}`:"Friend room";renderLobby();}
 $$(".mode").forEach(b=>b.onclick=()=>setMode(b.dataset.mode));$$(".diff").forEach(b=>b.onclick=()=>{difficulty=b.dataset.diff;$$(".diff").forEach(x=>x.classList.toggle("active",x===b))});
 $("#hostBtn").onclick=hostRoom;$("#joinBtn").onclick=joinRoom;
 function makeRoomCode(){const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let out="";for(let i=0;i<5;i++) out+=chars[Math.floor(Math.random()*chars.length)];return out;}
 function scheduleHostReconnect(code){
   if(hostReconnectTimer||hostReconnecting||roomRole!=="host"||!peer||peer.destroyed)return;
-  if(hostReconnectTries>=HOST_RECONNECT_MAX){markRoomUnavailable("Room unavailable (connection lost). Create a new room.");Sound.error();toast("Host connection lost. Please create a new room.");try{peer&&peer.destroy()}catch(_){}peer=null;return;}
+  if(hostReconnectTries>=HOST_RECONNECT_MAX){Sound.error();closeRoomFromHost("offline","Host connection lost. Please create a new room.");return;}
   hostReconnecting=true;hostReconnectTries++;
   const delay=Math.min(1000*Math.pow(2,hostReconnectTries-1),8000);
   roomJoinable=false;
@@ -120,21 +171,38 @@ function hostRoom(){if(!window.Peer){Sound.error();toast("Peer connection librar
     const hadPlayers=!!players[0];
     roomCode=code;roomJoinable=true;mySlot=0;
     const inp=$("#roomInput");if(inp)inp.value=code;
-    if(!players[0]){players={0:{name:myName,progress:0,wpm:0,acc:100,done:false}};renderTrack(2);} else {players[0].name=myName;}
+    if(!players[0]){players={0:{name:myName,progress:0,wpm:0,acc:100,done:false,ready:true}};renderTrack(2);} else {players[0].name=myName;players[0].ready=true;}
     setRoomNote((wasReconnecting?"Room reconnected.":"Room created.")+" Share code "+code+" (up to 5 racers).");
     setConnLabel("host · "+code);
     setMode("friends");
+    renderLobby();
     if(!hadPlayers) toast("Room ready — share code: "+code);
     else if(wasReconnecting){ toast("Room reconnected. Share code: "+code); broadcastState(); }
   });
   peer.on("connection",conn=>{conn.on("open",()=>{
-    if(roomRole!=="host"){try{conn.close()}catch(_){}return;}
+    if(roomRole!=="host"||closingRoom){try{conn.close()}catch(_){}return;}
     if(connections.length>=4){try{conn.send({type:"full"});}catch(_){}try{conn.close()}catch(_){}return}
     connections=connections.filter(c=>c&&c!==conn&&c.open);
-    conn._slot=null;
+    conn._slot=null;conn._closedHandled=false;
     connections.push(conn);
     conn.on("data",d=>hostMessage(conn,d));
-    conn.on("close",()=>{connections=connections.filter(c=>c!==conn); const slot=conn._slot; if(slot!=null && players[slot]){ players[slot].disconnected=true; players[slot].progress=players[slot].progress||0; } Sound.disconnect(); toast("A racer disconnected"); broadcastState(); if(roomRole==='host'&&started&&!finished){ const standings=buildStandings(); const allDone=standings.filter(r=>!r.done && !r.disconnected).length===0; broadcast({type:'results',standings,final:allDone}); showResults(standings,allDone); } });
+    conn.on("close",()=>{
+      if(roomRole!=="host"||conn._closedHandled) return;
+      conn._closedHandled=true;
+      connections=connections.filter(c=>c!==conn);
+      const slot=conn._slot;
+      if(slot!=null && players[slot]){
+        if(!started){
+          delete players[slot]; // remove from waiting lobby, no stale entries
+        }else{
+          players[slot].disconnected=true;
+          players[slot].progress=players[slot].progress||0;
+        }
+      }
+      Sound.disconnect();toast("A racer disconnected");
+      broadcastState();renderLobby();
+      if(roomRole==='host'&&started&&!finished){ const standings=buildStandings(); const allDone=standings.filter(r=>!r.done && !r.disconnected).length===0; broadcast({type:'results',standings,final:allDone}); showResults(standings,allDone); }
+    });
     conn.on("error",()=>{});
     try{conn.send({type:"welcome",room:roomCode, state:roomState()});}catch(_){}
   });});
@@ -148,12 +216,11 @@ function hostRoom(){if(!window.Peer){Sound.error();toast("Peer connection librar
   peer.on("close",()=>{
     if(roomRole!=="host") return;
     clearHostReconnect();
-    markRoomUnavailable("Room closed. Create a new room.");
-    toast("Room closed. Please create a new room.");
+    closeRoomFromHost("offline","Room closed. Please create a new room.");
   });
   peer.on("error",e=>{
     const type=(e&&e.type)||"unknown";
-    if(type==="unavailable-id"){clearHostReconnect();try{peer&&peer.destroy()}catch(_){}peer=null;roomRole="";roomJoinable=false;hostRoom();return;}
+    if(type==="unavailable-id"){broadcast({type:'room-closed',reason:'offline'});cleanupPeer();hostRoom();return;}
     if(roomRole!=="host") return;
     if(type==="network"||type==="server-error"||type==="socket-error"||type==="socket-closed"||type==="disconnected"){
       roomJoinable=false;
@@ -165,7 +232,7 @@ function hostRoom(){if(!window.Peer){Sound.error();toast("Peer connection librar
     Sound.error();toast("Connection issue: "+type);
   });
 }
-function joinRoom(){const codeRaw=($("#roomInput")?.value||"").trim().toUpperCase().replace(/^VELOCITY-/,"");if(!codeRaw){toast("Enter a room code first");return}if(!window.Peer){Sound.error();toast("Peer connection library unavailable.");return}cleanupPeer();joinCancelled=false;joinRetryCount=0;roomRole="guest";mySlot=-1;roomCode=codeRaw;const inp=$("#roomInput");if(inp)inp.value=codeRaw;const myName=getPlayerName();
+function joinRoom(){const codeRaw=($("#roomInput")?.value||"").trim().toUpperCase().replace(/^VELOCITY-/,"");if(!codeRaw){toast("Enter a room code first");return}if(!window.Peer){Sound.error();toast("Peer connection library unavailable.");return}cleanupPeer();joinCancelled=false;joinRetryCount=0;roomRole="guest";mySlot=-1;myReady=false;roomCode=codeRaw;const inp=$("#roomInput");if(inp)inp.value=codeRaw;const myName=getPlayerName();setMode("friends");
   const connectToHost=()=>{
     if(joinCancelled||roomRole!=="guest"||!peer||peer.destroyed) return;
     if(peer.disconnected){try{peer.reconnect()}catch(_){} }
@@ -183,33 +250,30 @@ function joinRoom(){const codeRaw=($("#roomInput")?.value||"").trim().toUpperCas
         setRoomNote(reason==="offline"?"Host is offline or room code is unavailable. Retrying ("+joinRetryCount+"/"+JOIN_RETRY_MAX+")...":"Host not available yet. Retrying ("+joinRetryCount+"/"+JOIN_RETRY_MAX+")...");
         joinRetryTimer=setTimeout(()=>{joinRetryTimer=null; if(!joinCancelled&&roomRole==="guest"&&peer&&!peer.destroyed) connectToHost();},delay);
       } else {
-        clearJoinRetry();
         Sound.error();
-        setRoomNote("Host is offline or room code is unavailable.");
-        setConnLabel("Friend room");
-        toast("Host is offline or room code is unavailable.");
-        try{peer&&peer.destroy()}catch(_){}peer=null;roomRole="";roomCode="";connections=[];activeJoinConn=null;
+        returnGuestToHome("Host is offline or room code is unavailable.");
       }
     };
     conn.on("open",()=>{
       if(joinCancelled||roomRole!=="guest"){try{conn.close()}catch(_){}return;}
-      settled=true;clearJoinRetry();joinCancelled=false;activeJoinConn=conn;connections=[conn];
-      try{conn.send({type:"hello",name:myName});}catch(_){}
+      settled=true;clearJoinRetry();joinCancelled=false;clearGuestOfflineTimers();hostOffline=false;activeJoinConn=conn;connections=[conn];
+      try{conn.send({type:"hello",name:myName,ready:myReady});}catch(_){}
       setRoomNote("Connected! Waiting for host to start.");
       setConnLabel("Connected room");
       toast("Connected to race room");
+      renderLobby();
     });
     conn.on("data",d=>guestMessage(d));
     conn.on("close",()=>{
       if(joinCancelled||roomRole!=="guest") return;
       if(!settled){retryOrFail("closed");return;}
-      Sound.disconnect();toast("Disconnected from host room");setConnLabel("Friend room");setRoomNote("Disconnected from host room.");
+      handleGuestHostOffline();
     });
     conn.on("error",()=>{ if(!settled) retryOrFail("conn-error"); });
   };
 
   const retryUnavailable=()=>{
-    if(joinCancelled||roomRole!=="guest"||!peer||peer.destroyed) return;
+    if(joinCancelled||roomRole!=="guest"||!peer||peer.destroyed||hostOffline) return;
     if(activeJoinConn){try{activeJoinConn.close()}catch(_){} activeJoinConn=null;}
     if(joinRetryCount < JOIN_RETRY_MAX){
       joinRetryCount++;
@@ -218,15 +282,12 @@ function joinRoom(){const codeRaw=($("#roomInput")?.value||"").trim().toUpperCas
       if(joinRetryTimer) clearTimeout(joinRetryTimer);
       joinRetryTimer=setTimeout(()=>{joinRetryTimer=null; if(!joinCancelled&&roomRole==="guest"&&peer&&!peer.destroyed) connectToHost();},delay);
     } else {
-      clearJoinRetry();
       Sound.error();
-      setRoomNote("Host is offline or room code is unavailable.");
-      setConnLabel("Friend room");
-      toast("Host is offline or room code is unavailable.");
-      try{peer&&peer.destroy()}catch(_){}peer=null;roomRole="";roomCode="";connections=[];activeJoinConn=null;
+      returnGuestToHome("Host is offline or room code is unavailable.");
     }
   };
 
+  guestConnectFn=connectToHost;
   peer=new Peer();
   peer.on("open",()=>{ if(joinCancelled||roomRole!=="guest") return; setRoomNote("Connecting to room "+codeRaw+"..."); connectToHost(); });
   peer.on("disconnected",()=>{
@@ -235,7 +296,8 @@ function joinRoom(){const codeRaw=($("#roomInput")?.value||"").trim().toUpperCas
   });
   peer.on("close",()=>{
     if(joinCancelled||roomRole!=="guest") return;
-    clearJoinRetry();Sound.error();toast("Connection closed. Please try joining again.");setConnLabel("Friend room");
+    if(hostOffline||connections.some(c=>c&&c.open)){handleGuestHostOffline();return}
+    Sound.error();returnGuestToHome("Connection closed. Please try joining again.");
   });
   peer.on("error",e=>{
     const type=(e&&e.type)||"unknown";
@@ -268,17 +330,69 @@ function clearJoinRetry(){joinCancelled=true;if(joinRetryTimer){clearTimeout(joi
 function setRoomNote(msg){const note=$("#roomNote");if(note)note.textContent=msg;}
 function setConnLabel(msg){const cl=$("#connectionLabel");if(cl)cl.textContent=msg;}
 function markRoomUnavailable(msg){roomJoinable=false;roomCode="";const inp=$("#roomInput");if(inp)inp.value="";setConnLabel("Friend room");setRoomNote(msg||"Room unavailable. Create a new room.");}
-function cleanupPeer(){clearHostReconnect();clearJoinRetry();try{connections.forEach(c=>{try{c.close()}catch(_){}})}catch(_){}if(peer){try{peer.destroy()}catch(_){}peer=null}connections=[];roomRole="";roomCode="";roomJoinable=false;activeJoinConn=null;mySlot=0;raceStandings=null;localFinishSent=false;players={};}
+function clearGuestOfflineTimers(){if(guestOfflineTimer){clearTimeout(guestOfflineTimer);guestOfflineTimer=null}if(guestReconnectTimer){clearInterval(guestReconnectTimer);guestReconnectTimer=null}}
+function handleGuestHostOffline(){
+  if(roomRole!=="guest"||joinCancelled||hostOffline) return;
+  hostOffline=true;
+  if(joinRetryTimer){clearTimeout(joinRetryTimer);joinRetryTimer=null}
+  activeJoinConn=null;connections=[];
+  setConnLabel("Friend room");
+  setRoomNote("Host disconnected. Returning to lobby...");
+  Sound.disconnect();toast("Host disconnected. Returning to lobby...");
+  renderLobby();
+  guestReconnectTimer=setInterval(()=>{
+    if(roomRole!=="guest"||joinCancelled||!hostOffline){clearGuestOfflineTimers();return}
+    if(peer&&!peer.destroyed&&guestConnectFn) guestConnectFn();
+  },3000);
+  guestOfflineTimer=setTimeout(()=>{returnGuestToHome("Host disconnected. Returning to lobby...")},HOST_OFFLINE_GRACE_MS);
+}
+function returnGuestToHome(message){
+  if(roomRole!=="guest") return;
+  const msg=message||"Returned to lobby.";
+  cleanupPeer();
+  const inp=$("#roomInput");if(inp)inp.value="";
+  setRoomNote(msg);setConnLabel("Friend room");toast(msg);
+  setMode("solo");renderLobby();
+}
+function leaveRoomAsGuest(){
+  if(roomRole!=="guest") return;
+  if(connections[0]&&connections[0].open){try{connections[0].send({type:"leave",slot:mySlot})}catch(_){}}
+  returnGuestToHome("You left the room.");
+}
+function closeRoomFromHost(reason,hostMsg){
+  if(roomRole!=="host"||closingRoom) return;
+  closingRoom=true;roomJoinable=false;renderLobby();
+  const guestMsg=reason==="offline"?"Host disconnected. Returning to lobby...":"Host has closed the room.";
+  const note=hostMsg||(reason==="offline"?"Room closed. Please create a new room.":"Host has closed the room.");
+  broadcast({type:"room-closed",reason:reason||"host",message:guestMsg});
+  setTimeout(()=>{
+    closingRoom=false;
+    if(roomRole!=="host") return;
+    cleanupPeer();
+    const inp=$("#roomInput");if(inp)inp.value="";
+    setConnLabel("Friend room");setRoomNote(note);toast(note);
+    setMode("solo");renderLobby();
+  },150);
+}
+function cleanupPeer(){
+  clearHostReconnect();clearJoinRetry();clearGuestOfflineTimers();
+  roomRole="";joinCancelled=true;closingRoom=false;
+  try{connections.forEach(c=>{try{c.close()}catch(_){}})}catch(_){}
+  if(peer){try{peer.destroy()}catch(_){}peer=null}
+  connections=[];roomCode="";roomJoinable=false;activeJoinConn=null;mySlot=0;myReady=false;hostOffline=false;startSent=false;guestConnectFn=null;raceStandings=null;localFinishSent=false;players={};
+}
 function roomState(){
-  const list=Object.keys(players).map(Number).sort((a,b)=>a-b).map(i=>({slot:i,name:players[i].name||('Racer '+(i+1)),progress:+(players[i].progress||0),wpm:+(players[i].wpm||0),acc:+(players[i].acc||100),done:!!players[i].done,finishedAt:players[i].finishedAt||null,elapsedMs:players[i].elapsedMs||null,disconnected:!!players[i].disconnected}));
+  const list=Object.keys(players).map(Number).sort((a,b)=>a-b).map(i=>({slot:i,name:players[i].name||('Racer '+(i+1)),progress:+(players[i].progress||0),wpm:+(players[i].wpm||0),acc:+(players[i].acc||100),done:!!players[i].done,finishedAt:players[i].finishedAt||null,elapsedMs:players[i].elapsedMs||null,disconnected:!!players[i].disconnected,ready:i===0?true:!!players[i].ready}));
   return {room:roomCode,players:list,hostSlot:0,started:!!started,finished:!!finished};
 }
 function applyRoomState(state){
   if(!state||!Array.isArray(state.players)) return;
   const next={};
-  state.players.forEach(p=>{ if(p&&typeof p.slot==='number') next[p.slot]={name:p.name||('Racer '+(p.slot+1)),progress:+(p.progress||0),wpm:+(p.wpm||0),acc:+(p.acc||100),done:!!p.done,finishedAt:p.finishedAt||null,elapsedMs:p.elapsedMs||null,disconnected:!!p.disconnected}; });
+  state.players.forEach(p=>{ if(p&&typeof p.slot==='number') next[p.slot]={name:p.name||('Racer '+(p.slot+1)),progress:+(p.progress||0),wpm:+(p.wpm||0),acc:+(p.acc||100),done:!!p.done,finishedAt:p.finishedAt||null,elapsedMs:p.elapsedMs||null,disconnected:!!p.disconnected,ready:p.slot===0?true:!!p.ready}; });
   players=next;
+  if(mySlot>=0&&players[mySlot]) myReady=!!players[mySlot].ready;
   renderTrack(Math.max(2,Object.keys(players).length));
+  renderLobby();
 }
 function setCarProgress(slot,progress){
   const car=$("#car"+slot); if(car) car.style.left=(Math.max(0,Math.min(1,+progress||0))*78)+"%";
@@ -333,7 +447,7 @@ function handleFinishReport(slot, payload){
   showResults(standings, allDone);
 }
 function hostMessage(conn,d){
-  if(!d||!d.type) return;
+  if(roomRole!=="host"||closingRoom||!d||!d.type) return;
   if(d.type==="hello"){
     let slot=conn._slot;
     if(slot==null){
@@ -344,14 +458,30 @@ function hostMessage(conn,d){
       if(slot==null){ try{conn.send({type:'full'});}catch(_){} try{conn.close()}catch(_){} return; }
       conn._slot=slot;
     }
-    players[slot]={name:(d.name||('Racer '+(slot+1))).toString().slice(0,18),progress:0,wpm:0,acc:100,done:false,finishedAt:null,elapsedMs:null,disconnected:false};
+    players[slot]={name:(d.name||('Racer '+(slot+1))).toString().slice(0,18),progress:0,wpm:0,acc:100,done:false,finishedAt:null,elapsedMs:null,disconnected:false,ready:!!d.ready};
     try{conn.send({type:'welcome', room:roomCode, you:slot, state:roomState()});}catch(_){}
     broadcastState();
     renderTrack(Math.max(2,Object.keys(players).length));
+    renderLobby();
     return;
   }
   const slot=conn._slot;
   if(slot==null) return;
+  if(d.type==="ready"){
+    if(!players[slot]) return;
+    players[slot].ready=!!d.ready;
+    broadcastState();
+    renderLobby();
+    return;
+  }
+  if(d.type==="leave"){
+    delete players[slot];
+    connections=connections.filter(c=>c!==conn);
+    try{conn.close()}catch(_){}
+    broadcastState();renderLobby();
+    Sound.disconnect();toast("A racer left the room");
+    return;
+  }
   if(d.type==="progress"){
     if(!players[slot]) players[slot]={name:'Racer '+(slot+1),progress:0,wpm:0,acc:100,done:false};
     if(players[slot].done) return;
@@ -369,20 +499,27 @@ function hostMessage(conn,d){
   }
 }
 function guestMessage(d){
-  if(!d||!d.type) return;
-  if(d.type==="full"){Sound.error();toast("Room is full (5 racers max)"); try{cleanupPeer();}catch(_){} return}
+  if(roomRole!=="guest"||!d||!d.type) return;
+  if(d.type==="full"){Sound.error();toast("Room is full (5 racers max)"); returnGuestToHome("Room is full (5 racers max)"); return}
+  if(d.type==="room-closed"){
+    returnGuestToHome(d.message||(d.reason==="offline"?"Host disconnected. Returning to lobby...":"Host has closed the room."));
+    return;
+  }
   if(d.type==="welcome"){
     roomCode=d.room||roomCode;
     if(typeof d.you==='number') mySlot=d.you;
+    clearGuestOfflineTimers();hostOffline=false;
     if(d.state) applyRoomState(d.state);
     setRoomNote("Joined room "+roomCode+" — host controls the start.");
     toast("Joined race room");
+    renderLobby();
     return;
   }
   if(d.type==="state"){
     if(typeof d.you==='number') mySlot=d.you;
     if(d.state) applyRoomState(d.state);
     else if(Array.isArray(d.players)) applyRoomState({players:d.players,room:d.room});
+    renderLobby();
     return;
   }
   if(d.type==="start"){ if(typeof d.you==='number') mySlot=d.you; beginRace(true,d); return; }
@@ -404,7 +541,7 @@ function guestMessage(d){
   }
 }
 function broadcast(d){connections.forEach(c=>{if(c&&c.open){try{c.send(d)}catch(_){}}})}
-function beginRace(fromHost=false,seedOrPayload){if(started&&!finished)return;Sound.start();raceId++;started=true;running=false;finished=false;resultSubmitted=false;localFinishSent=false;raceStandings=null;typed="";correct=0;hostStarted=true;startAt=0;raceStartWall=Date.now();$("#typingInput").value="";$("#typingInput").disabled=false;$("#typingInput").focus();$("#results").classList.remove("show");const pod=$("#podium");if(pod)pod.innerHTML="";$("#race").classList.add("show");$("#raceTitle").textContent=mode==="solo"?"Solo sprint":"Friends · live race";$("#passage").innerHTML="";drawPassage();$("#progressLabel").textContent=`Line 1 / ${lines.length}  ·  0 / ${passageText.length}`;$("#wpm").textContent="0";$("#accuracy").textContent="100%";$("#timer").textContent="00:00";
+function beginRace(fromHost=false,seedOrPayload){if(started&&!finished)return;if(mode==="friends"&&roomRole!=="host"&&!fromHost){toast("Ask the host to start the race");return}Sound.start();raceId++;started=true;running=false;finished=false;resultSubmitted=false;localFinishSent=false;raceStandings=null;typed="";correct=0;hostStarted=true;startAt=0;raceStartWall=Date.now();$("#typingInput").value="";$("#typingInput").disabled=false;$("#typingInput").focus();$("#results").classList.remove("show");const pod=$("#podium");if(pod)pod.innerHTML="";$("#race").classList.add("show");$("#raceTitle").textContent=mode==="solo"?"Solo sprint":"Friends · live race";$("#passage").innerHTML="";drawPassage();$("#progressLabel").textContent=`Line 1 / ${lines.length}  ·  0 / ${passageText.length}`;$("#wpm").textContent="0";$("#accuracy").textContent="100%";$("#timer").textContent="00:00";
   if(mode==="solo"){
     mySlot=0;
     players={0:{name:getPlayerName(),progress:0,wpm:0,acc:100,done:false},1:{name:"Roshi",progress:0,wpm:0,acc:100,done:false},2:{name:"Nova",progress:0,wpm:0,acc:100,done:false},3:{name:"Pixel",progress:0,wpm:0,acc:100,done:false},4:{name:"Blitz",progress:0,wpm:0,acc:100,done:false}};
@@ -416,6 +553,7 @@ function beginRace(fromHost=false,seedOrPayload){if(started&&!finished)return;So
       players[0].name=getPlayerName(); players[0].progress=0; players[0].wpm=0; players[0].acc=100; players[0].done=false; players[0].finishedAt=null; players[0].elapsedMs=null; players[0].disconnected=false;
       Object.keys(players).forEach(k=>{ const n=Number(k); if(n!==0){ players[n].progress=0; players[n].wpm=0; players[n].acc=100; players[n].done=false; players[n].finishedAt=null; players[n].elapsedMs=null; players[n].disconnected=false; }});
       renderTrack(Math.max(2,Object.keys(players).length));
+      startSent=true;
       connections.forEach(c=>{ if(c&&c.open&&c._slot!=null){ try{c.send({type:'start', seed:Math.random(), you:c._slot, state:roomState()});}catch(_){}} });
     }else if(!fromHost){
       toast("Ask the host to start the race");return;
@@ -427,11 +565,34 @@ function beginRace(fromHost=false,seedOrPayload){if(started&&!finished)return;So
       renderTrack(Math.max(2,Object.keys(players).length));
     }
   }
-  clearInterval(timerInt);timerInt=null;$("#race").scrollIntoView({behavior:"smooth",block:"start"});
+  clearInterval(timerInt);timerInt=null;renderLobby();$("#race").scrollIntoView({behavior:"smooth",block:"start"});
 }
-$("#startBtn").onclick=()=>{if(mode==="friends"&&roomRole!=="host"){toast("Create a room or join a host room first");return}beginRace();};
-$("#againBtn").onclick=()=>{if(mode==="friends"&&roomRole!=="host"){toast("Ask the host to start the next race");return}finished=false;localFinishSent=false;$("#results").classList.remove("show");beginRace()};
-$("#resetBtn").onclick=()=>{if(mode==="friends"&&roomRole!=="host"){toast("Only the host can reset the race");return}clearInterval(botInt);clearInterval(timerInt);started=false;finished=false;localFinishSent=false;$("#race").classList.remove("show");beginRace()};
+$("#startBtn").onclick=()=>{if(mode==="friends"){if(roomRole!=="host"){toast("Create a room or join a host room first");return}if(lobbyVisible()){toast("Use the lobby Start race button");return}}beginRace();};
+$("#lobbyStartBtn").onclick=()=>{
+  if(roomRole!=="host"||mode!=="friends"){toast("Only the host can start the race");return}
+  if(started||finished||startSent){toast("Race already started");return}
+  if(!allGuestsReady()){toast("Waiting for all players to get ready");return}
+  beginRace();
+};
+$("#readyBtn").onclick=()=>{
+  if(roomRole!=="guest"||mySlot<0||hostOffline) return;
+  myReady=!myReady;
+  if(players[mySlot]) players[mySlot].ready=myReady;
+  renderLobby();
+  if(connections[0]&&connections[0].open){try{connections[0].send({type:"ready",ready:myReady})}catch(_){}}
+};
+$("#leaveRoomBtn").onclick=()=>{if(roomRole==="host")closeRoomFromHost("host","Host has closed the room.");else if(roomRole==="guest")leaveRoomAsGuest()};
+$("#copyRoomBtn").onclick=()=>{
+  if(!roomCode) return;
+  const done=()=>toast("Room code copied: "+roomCode);
+  const fallback=()=>{
+    try{const ta=document.createElement("textarea");ta.value=roomCode;ta.style.position="fixed";ta.style.opacity="0";document.body.append(ta);ta.select();document.execCommand("copy");ta.remove();done()}catch(_){toast("Room code: "+roomCode)}
+  };
+  if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(roomCode).then(done).catch(fallback);
+  else fallback();
+};
+$("#againBtn").onclick=()=>{if(mode==="friends"&&roomRole!=="host"){toast("Ask the host to start the next race");return}finished=false;startSent=false;localFinishSent=false;$("#results").classList.remove("show");beginRace()};
+$("#resetBtn").onclick=()=>{if(mode==="friends"&&roomRole!=="host"){toast("Only the host can reset the race");return}clearInterval(botInt);clearInterval(timerInt);started=false;finished=false;startSent=false;localFinishSent=false;$("#race").classList.remove("show");beginRace()};
 let lines=[];
 function buildLines(){
   lines=[];const max=52;let i=0;
@@ -513,6 +674,23 @@ syncPlayerNameInput();
 syncSoundButton();
 $("#soundBtn").onclick=()=>{const on=Sound.toggle();syncSoundButton();toast(on?"Sound effects enabled":"Sound effects muted")};
 $$(".mode,.diff,.secondary,.primary,.text-btn,.icon-btn:not(#soundBtn)").forEach(b=>b.addEventListener("click",()=>Sound.click()));
-function handlePageLeave(){ try{cleanupPeer()}catch(_){} }
+let pageLeaving=false;
+function handlePageLeave(){
+  if(pageLeaving) return;
+  pageLeaving=true;
+  if(roomRole==="host"){
+    broadcast({type:"room-closed",reason:"host",message:"Host has closed the room."});
+    closingRoom=true;roomJoinable=false;
+  } else if(roomRole==="guest"&&connections[0]&&connections[0].open){
+    try{connections[0].send({type:"leave",slot:mySlot})}catch(_){}
+  }
+  // Let queued notifications flush before PeerJS connections are torn down.
+  setTimeout(()=>{if(pageLeaving){try{cleanupPeer()}catch(_){};pageLeaving=false}},150);
+}
+window.addEventListener("pageshow",e=>{
+  if(!e.persisted||!pageLeaving) return;
+  pageLeaving=false;
+  if(roomRole==="host"&&!started&&!finished){closingRoom=false;roomJoinable=true;broadcastState();renderLobby()}
+});
 window.addEventListener("pagehide",handlePageLeave);
 window.addEventListener("beforeunload",handlePageLeave);

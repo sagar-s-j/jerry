@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@1,95,900;0,100,700;0,100,900&family=Figtree:wght@400;500;600;700;800;900&family=DM+Mono:wght@400;500&family=Kaushan+Script&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <div class="ambient a1"></div><div class="ambient a2"></div>
@@ -70,6 +70,32 @@
     </div>
   </section>
 
+  <section class="lobby card" id="lobby" aria-live="polite">
+    <div class="section-head">
+      <div>
+        <div class="section-kicker">WAITING LOBBY</div>
+        <h2>Race room</h2>
+      </div>
+      <div class="lobby-room">
+        <span class="lobby-room-label">ROOM CODE</span>
+        <div class="lobby-code-row">
+          <strong id="lobbyRoomCode">-----</strong>
+          <button class="secondary lobby-copy" id="copyRoomBtn" type="button">Copy code</button>
+        </div>
+      </div>
+    </div>
+    <div class="lobby-bar">
+      <div class="lobby-count"><span class="live-dot"></span><b id="lobbyCount">1</b> <span id="lobbyCountLabel">PLAYER CONNECTED</span></div>
+      <div class="lobby-status" id="lobbyStatus">Waiting for all players to get ready</div>
+    </div>
+    <div class="lobby-players" id="lobbyPlayers"></div>
+    <div class="lobby-actions">
+      <button class="secondary" id="readyBtn" type="button">Not ready</button>
+      <button class="primary" id="lobbyStartBtn" type="button" disabled>Start race <span aria-hidden="true">→</span></button>
+      <button class="text-btn" id="leaveRoomBtn" type="button">Leave room</button>
+    </div>
+  </section>
+
   <section class="race card" id="race">
     <div class="race-head">
       <div>
@@ -113,6 +139,6 @@
 </main>
 <div class="toast" id="toast"></div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

@@ -697,3 +697,49 @@ footer{
 .podium-time{color:var(--c-cyan)}
 .podium-dnf{color:#FF8FB7}
 @media(max-width:700px){.podium-row{grid-template-columns:56px 1fr;}.podium-stats{grid-column:1/-1;justify-content:flex-start}}
+
+/* ===== Multiplayer waiting lobby ===== */
+.lobby{display:none}
+.lobby.show{display:block;animation:rise .45s ease}
+.lobby-room{text-align:right}
+.lobby-room-label{display:block;font:500 10px/1 var(--ff-mono);letter-spacing:.14em;color:var(--c-text-faint);text-transform:uppercase;margin-bottom:8px}
+.lobby-code-row{display:flex;align-items:center;justify-content:flex-end;gap:10px}
+.lobby-code-row strong{font:900 28px/1 var(--ff-display);font-style:italic;letter-spacing:.14em;color:var(--c-cyan);text-shadow:0 0 20px rgba(0,217,255,.35)}
+.lobby-copy{padding:9px 12px;font:700 10px/1 var(--ff-mono);letter-spacing:.08em;text-transform:uppercase}
+.lobby-bar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:14px 16px;margin-top:22px;background:rgba(8,10,15,.65);border:1px solid var(--c-line-strong);clip-path:polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px))}
+.lobby-count{display:flex;align-items:center;gap:8px;font:600 10px/1 var(--ff-mono);letter-spacing:.1em;color:var(--c-text-dim);text-transform:uppercase}
+.lobby-count b{font-size:14px;color:var(--c-text)}
+.lobby-count .live-dot{flex:none}
+.lobby-status{font:500 11px/1.4 var(--ff-mono);color:var(--c-yellow);letter-spacing:.02em}
+.lobby-players{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:16px}
+.lobby-player{display:flex;align-items:center;gap:12px;padding:14px 16px;background:rgba(8,10,15,.62);border:1px solid var(--c-line-strong);clip-path:polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));transition:border-color .2s, box-shadow .2s}
+.lobby-player.you{border-color:rgba(0,217,255,.5);box-shadow:0 0 22px rgba(0,217,255,.08)}
+.lobby-player.is-ready{border-color:rgba(163,255,18,.42)}
+.lobby-dot{width:10px;height:10px;border-radius:50%;flex:none;box-shadow:0 0 12px currentColor}
+.lobby-player-info{min-width:0;flex:1;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.lobby-player-info strong{font:800 13px/1.2 var(--ff-ui);color:var(--c-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.host-tag{display:inline-block;padding:2px 6px;font:700 9px/1 var(--ff-mono);letter-spacing:.08em;color:var(--c-yellow);border:1px solid rgba(255,212,0,.45);background:rgba(255,212,0,.10)}
+.lobby-player-status{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none}
+.lobby-conn,.lobby-ready{display:inline-flex;align-items:center;gap:5px;font:600 9px/1 var(--ff-mono);letter-spacing:.08em;white-space:nowrap}
+.lobby-conn{color:var(--c-text-dim)}
+.lobby-conn i{width:6px;height:6px;border-radius:50%;background:var(--c-green);box-shadow:0 0 8px var(--c-green);animation:live-pulse 2s infinite}
+.lobby-ready.ready{color:var(--c-green)}
+.lobby-ready.not-ready{color:var(--c-text-faint)}
+.lobby-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:22px;padding-top:20px;border-top:1px solid var(--c-line)}
+.lobby-actions .secondary,.lobby-actions .primary{min-width:150px}
+#readyBtn.is-ready{color:var(--c-green)}
+#readyBtn.is-ready::before{background:rgba(163,255,18,.12)}
+#leaveRoomBtn{margin-left:auto;color:var(--c-text-faint)}
+#leaveRoomBtn:hover{color:var(--c-red)}
+.primary:disabled{opacity:.42;cursor:not-allowed;transform:none}
+.primary:disabled::before{box-shadow:none;filter:grayscale(.5)}
+.primary:disabled:hover{transform:none}
+.primary:disabled:hover::before{filter:grayscale(.5)}
+@media(max-width:700px){
+  .lobby-room{text-align:left}
+  .lobby-code-row{justify-content:flex-start}
+  .lobby-player{flex-wrap:wrap}
+  .lobby-player-status{width:100%;flex-direction:row;justify-content:flex-start;align-items:center;gap:14px;padding-left:22px}
+  .lobby-actions .secondary,.lobby-actions .primary{flex:1;min-width:120px}
+  #leaveRoomBtn{margin-left:0;width:100%;text-align:left}
+}
